@@ -310,6 +310,8 @@ suspend fun VacuumSession.getTurnServer(): V1Response = sendCommand("get_turn_se
 suspend fun VacuumSession.startVoiceChat(record: Boolean, play: Boolean): V1Response =
     sendCommandRaw("start_voice_chat", JsonObject(mapOf("record" to JsonPrimitive(record), "play" to JsonPrimitive(play))))
 
+suspend fun VacuumSession.stopVoiceChat(): V1Response = sendCommand("stop_voice_chat")
+
 suspend fun VacuumSession.setVoiceChatVolume(volume: Int): V1Response =
     sendCommandRaw("set_voice_chat_volume", JsonObject(mapOf("volume" to JsonPrimitive(volume))))
 

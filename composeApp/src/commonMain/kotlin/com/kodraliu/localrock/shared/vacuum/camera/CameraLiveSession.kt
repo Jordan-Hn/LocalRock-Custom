@@ -12,6 +12,7 @@ import com.kodraliu.localrock.shared.vacuum.sendIceToRobot
 import com.kodraliu.localrock.shared.vacuum.setCameraStatus
 import com.kodraliu.localrock.shared.vacuum.setVoiceChatVolume
 import com.kodraliu.localrock.shared.vacuum.startVoiceChat
+import com.kodraliu.localrock.shared.vacuum.stopVoiceChat
 import com.kodraliu.localrock.shared.vacuum.setHomesecPassword
 import com.kodraliu.localrock.shared.vacuum.sendSdpToRobot
 import com.kodraliu.localrock.shared.vacuum.startCameraPreview
@@ -72,11 +73,22 @@ class CameraLiveSession(private val session: VacuumSession) {
     private val _micOn = MutableStateFlow(false)
     val micOn: StateFlow<Boolean> = _micOn
 
-    /** Turns talking through the robot on or off. The robot's own sound plays from the start. */
-    fun setMicrophone(on: Boolean) {
+    /**
+     * Starts or ends a call through the robot. start_voice_chat makes the robot say "starting video
+     * call" and pause what it is doing, so it is sent only when a call is asked for, never just to watch.
+     */
+    suspend fun setCall(on: Boolean) {
         val p = _peer.value ?: return
-        p.setMicrophoneEnabled(on)
-        _micOn.value = on
+        if (on) {
+            runCatching { session.startVoiceChat(record = true, play = true) }
+            runCatching { session.setVoiceChatVolume(80) }
+            p.setMicrophoneEnabled(true)
+            _micOn.value = true
+        } else {
+            p.setMicrophoneEnabled(false)
+            _micOn.value = false
+            runCatching { session.stopVoiceChat() }
+        }
     }
 
     fun start(pin: String) {
@@ -168,9 +180,13 @@ class CameraLiveSession(private val session: VacuumSession) {
 
     fun dispose() {
         connectJob?.cancel()
+        val inCall = _micOn.value
         closePeer()
         val s = session
-        scope.launch(NonCancellable) { runCatching { s.stopCameraPreview(CLIENT_ID) } }
+        scope.launch(NonCancellable) {
+            if (inCall) runCatching { s.stopVoiceChat() }
+            runCatching { s.stopCameraPreview(CLIENT_ID) }
+        }
             .invokeOnCompletion { scope.cancel() }
     }
 
@@ -323,11 +339,6 @@ class CameraLiveSession(private val session: VacuumSession) {
                         _state.value = State.Streaming
                         localIceJob.cancel()
                         remoteIceJob.cancel()
-                        // go2rtc starts the robot's two-way audio once media flows, at volume 80.
-                        launch {
-                            runCatching { session.startVoiceChat(record = true, play = true) }
-                            runCatching { session.setVoiceChatVolume(80) }
-                        }
                     }
                     RtcConnectionState.FAILED ->
                         throw IllegalStateException("Video connection failed")

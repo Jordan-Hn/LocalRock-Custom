@@ -112,9 +112,21 @@ fun CameraLiveViewScreen(
     val state by liveSession.state.collectAsState()
     val peer by liveSession.peer.collectAsState()
     val micOn by liveSession.micOn.collectAsState()
+    val status by repository.status.collectAsState()
+    // A call pauses the robot; if it was cleaning, the clean carries on once the call ends.
+    val resumeAfterCall = remember { mutableStateOf(false) }
+    val endCall: suspend () -> Unit = {
+        liveSession.setCall(false)
+        if (resumeAfterCall.value) {
+            resumeAfterCall.value = false
+            runCatching { repository.resumeCleaning() }
+        }
+    }
     val askMic = rememberMicrophonePermissionRequest { granted ->
-        if (granted) liveSession.setMicrophone(true)
-        else container.messages.error("Allow the microphone to talk through the robot")
+        if (granted) {
+            resumeAfterCall.value = status.state in CALL_RESUMABLE_STATES
+            scope.launch { liveSession.setCall(true) }
+        } else container.messages.error("Allow the microphone to talk through the robot")
     }
     val parsedMap by repository.parsedMap.collectAsState()
     var settingsOpen by remember { mutableStateOf(false) }
@@ -127,8 +139,11 @@ fun CameraLiveViewScreen(
     val rcStarted = remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose {
+            val resume = resumeAfterCall.value && liveSession.micOn.value
             liveSession.dispose()
-            if (rcStarted.value) scope.launch { runCatching { repository.stopRemoteControl() } }
+            // The screen's own scope ends with it, so these go through the view model, which outlives it.
+            if (rcStarted.value) viewModel.run(onError = {}) { it.stopRemoteControl() }
+            else if (resume) viewModel.run(onError = {}) { it.resumeCleaning() }
         }
     }
     LaunchedEffect(Unit) {
@@ -182,7 +197,7 @@ fun CameraLiveViewScreen(
                 label = if (micOn) "Stop talking through the robot" else "Talk through the robot",
                 color = if (micOn) Color(0xFFE53935) else Color(0xFF2DBE60),
                 enabled = streaming,
-                onClick = { if (micOn) liveSession.setMicrophone(false) else askMic() },
+                onClick = { if (micOn) scope.launch { endCall() } else askMic() },
             )
         }
 
@@ -239,6 +254,14 @@ fun CameraLiveViewScreen(
         )
     }
 }
+
+/** Cleaning states a call interrupts; the clean is resumed when the call ends. */
+private val CALL_RESUMABLE_STATES = setOf(
+    com.kodraliu.localrock.shared.vacuum.VacuumStateCodes.CLEANING,
+    com.kodraliu.localrock.shared.vacuum.VacuumStateCodes.SEGMENT_CLEANING,
+    com.kodraliu.localrock.shared.vacuum.VacuumStateCodes.ZONED_CLEANING,
+    com.kodraliu.localrock.shared.vacuum.VacuumStateCodes.SPOT_CLEANING,
+)
 
 /** Grey see-through background of the buttons and panel laid over the video, as in the official view. */
 private val OverlayColor = Color(0xFF8A8F96).copy(alpha = 0.55f)
