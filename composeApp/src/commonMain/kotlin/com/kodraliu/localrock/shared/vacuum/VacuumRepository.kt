@@ -554,6 +554,11 @@ class VacuumRepository(
         session.startPetSearch().requireOk("app_start_pet_patrol")
     }
 
+    /** Sets off on the cruise route saved on the robot. */
+    suspend fun startCruise() { session.appStartPatrol().requireOk("app_start_patrol") }
+
+    suspend fun setVideoQuality(hd: Boolean) { session.switchVideoQuality(hd).requireOk("switch_video_quality") }
+
     suspend fun fetchMatterStatus(): MatterInfo? =
         parseMatterStatus(session.getMatterStatus().requireOk("matter.get_status").result)
 

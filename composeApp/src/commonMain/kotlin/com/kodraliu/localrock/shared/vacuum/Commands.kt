@@ -322,3 +322,11 @@ suspend fun VacuumSession.sendIceToRobot(appIceBase64: String): V1Response =
     sendCommandRaw("send_ice_to_robot", JsonObject(mapOf("app_ice" to JsonPrimitive(appIceBase64))))
 
 suspend fun VacuumSession.getDeviceIce(): V1Response = sendCommand("get_device_ice")
+
+/** Starts a cruise along the route saved on the robot; the robot's own cruise timer sends the same {"repeat": 1}. */
+suspend fun VacuumSession.appStartPatrol(): V1Response =
+    sendCommandRaw("app_start_patrol", JsonObject(mapOf("repeat" to JsonPrimitive(1))))
+
+/** "HD" or "SD" for the live video. */
+suspend fun VacuumSession.switchVideoQuality(hd: Boolean): V1Response =
+    sendCommandRaw("switch_video_quality", JsonObject(mapOf("quality" to JsonPrimitive(if (hd) "HD" else "SD"))))

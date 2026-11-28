@@ -57,6 +57,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.kodraliu.localrock.ui.LandscapeImmersive
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -82,7 +90,6 @@ import kotlinx.coroutines.launch
 enum class RemoteTab(val label: String) { DRIVE("Remote control"), PET("Search for pet") }
 
 private val PanelColor = Color(0xFF16191D)
-private val ControlColor = Color(0xFF262A30)
 
 /**
  * Remote view: the robot's live camera on top, and underneath it the controls that are used while
@@ -94,7 +101,8 @@ private val ControlColor = Color(0xFF262A30)
 fun CameraLiveViewScreen(
     viewModel: VacuumViewModel,
     onBack: () -> Unit,
-    initialTab: RemoteTab = RemoteTab.DRIVE,
+    onPinGo: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") initialTab: RemoteTab = RemoteTab.DRIVE,
 ) {
     val container = LocalAppContainer.current
     val duid = viewModel.repository.duid
@@ -108,8 +116,10 @@ fun CameraLiveViewScreen(
         if (granted) liveSession.setMicrophone(true)
         else container.messages.error("Allow the microphone to talk through the robot")
     }
-    val status by repository.status.collectAsState()
-    var tab by remember { mutableStateOf(initialTab) }
+    val parsedMap by repository.parsedMap.collectAsState()
+    var settingsOpen by remember { mutableStateOf(false) }
+    // The official remote view is a landscape, full-screen video with the controls laid over it.
+    LandscapeImmersive()
     var pin by remember { mutableStateOf(container.appSettings.cameraPin(duid) ?: "") }
 
     // Manual control (app_rc_start) pauses whatever the robot is doing, so it is taken only when an
@@ -126,100 +136,164 @@ fun CameraLiveViewScreen(
         if (liveViewSupported && pin.isNotBlank()) liveSession.start(pin)
     }
 
-    Scaffold(
-        containerColor = PanelColor,
-        topBar = {
-            TopAppBar(
-                title = { Text(viewModel.deviceName, color = Color.White, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Go back", tint = Color.White)
-                    }
+    val drive: suspend (Double, Double) -> Unit = { v, o ->
+        if (!rcStarted.value) {
+            rcStarted.value = true
+            runCatching { repository.startRemoteControl() }
+        }
+        runCatching { repository.moveRemote(v, o, 700) }
+    }
+    val streaming = state is CameraLiveSession.State.Streaming
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            VideoArea(
+                state = state,
+                peer = peer,
+                pin = pin,
+                onPinChange = { pin = it },
+                onConnect = {
+                    container.appSettings.setCameraPin(duid, pin)
+                    liveSession.start(pin)
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = PanelColor),
+                onSetPinOnRobot = {
+                    container.appSettings.setCameraPin(duid, pin)
+                    liveSession.setPinAndStart(pin)
+                },
+                onRetry = { liveSession.start(pin) },
+                onEnable = { liveSession.enableAndStart(pin) },
+                onChangePin = {
+                    container.appSettings.setCameraPin(duid, null)
+                    pin = ""
+                    liveSession.stop()
+                },
             )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            // The live feed, 4:3 like the robot's camera.
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(Color.Black),
-                contentAlignment = Alignment.Center,
-            ) {
-                VideoArea(
-                    state = state,
-                    peer = peer,
-                    pin = pin,
-                    onPinChange = { pin = it },
-                    onConnect = {
-                        container.appSettings.setCameraPin(duid, pin)
-                        liveSession.start(pin)
-                    },
-                    onSetPinOnRobot = {
-                        container.appSettings.setCameraPin(duid, pin)
-                        liveSession.setPinAndStart(pin)
-                    },
-                    onRetry = { liveSession.start(pin) },
-                    onEnable = { liveSession.enableAndStart(pin) },
-                    onChangePin = {
-                        container.appSettings.setCameraPin(duid, null)
-                        pin = ""
-                        liveSession.stop()
-                    },
-                    micOn = micOn,
-                    onToggleMic = { if (micOn) liveSession.setMicrophone(false) else askMic() },
-                )
-            }
+        }
 
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RemoteTab.entries.forEach { t ->
-                    val selected = t == tab
-                    Surface(
-                        onClick = { tab = t },
-                        shape = CircleShape,
-                        color = if (selected) AppColors.Brand else ControlColor,
-                        contentColor = Color.White,
-                        modifier = Modifier.weight(1f).height(40.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(t.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                        }
+        // Top left: back, settings, and the call button that talks through the robot.
+        Row(
+            Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            OverlayCircle(Icons.AutoMirrored.Filled.ArrowBack, "Go back", onClick = onBack)
+            OverlayCircle(Icons.Default.Settings, "Video settings", onClick = { settingsOpen = true })
+            OverlayCircle(
+                icon = if (micOn) Icons.Default.CallEnd else Icons.Default.Call,
+                label = if (micOn) "Stop talking through the robot" else "Talk through the robot",
+                color = if (micOn) Color(0xFFE53935) else Color(0xFF2DBE60),
+                enabled = streaming,
+                onClick = { if (micOn) liveSession.setMicrophone(false) else askMic() },
+            )
+        }
+
+        // Right: the map, and the robot's camera tasks.
+        Surface(
+            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 12.dp, end = 12.dp).width(220.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = OverlayColor,
+            contentColor = Color.White,
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                parsedMap?.let { map ->
+                    SavedMapImage(map, Modifier.fillMaxWidth().height(110.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PanelButton(Icons.Default.LocationOn, "Pin n Go", Modifier.weight(1f), onClick = onPinGo)
+                    PanelButton(Icons.Default.Route, "Cruise", Modifier.weight(1f)) {
+                        viewModel.run("Cruising") { it.startCruise() }
                     }
                 }
+                PanelButton(Icons.Default.Pets, "Search for the Pet", Modifier.fillMaxWidth(), horizontal = true) {
+                    viewModel.run("Looking for your pet") { it.startPetSearch() }
+                }
             }
+        }
 
-            Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                when (tab) {
-                    RemoteTab.DRIVE -> DrivePad(
-                        onMove = { v, o ->
-                            if (!rcStarted.value) {
-                                rcStarted.value = true
-                                runCatching { repository.startRemoteControl() }
-                            }
-                            runCatching { repository.moveRemote(v, o, 700) }
-                        },
-                        // Each move lasts 700 ms, so the robot stops by itself once the arrow is let go.
-                        onEnd = {},
-                    )
-                    RemoteTab.PET -> PetSearchPanel(
-                        stateLabel = status.state?.let { com.kodraliu.localrock.shared.vacuum.VacuumStateCodes.describe(it) } ?: "—",
-                        onStart = { viewModel.run("Looking for your pet") { it.startPetSearch() } },
-                    )
+        // Bottom left: forward and back. Bottom right: turning on the spot.
+        Row(
+            Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(start = 40.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(36.dp),
+        ) {
+            HoldButton(Icons.Default.KeyboardArrowUp, "Forward", onHold = { drive(0.3, 0.0) }, onRelease = {})
+            HoldButton(Icons.Default.KeyboardArrowDown, "Backward", onHold = { drive(-0.2, 0.0) }, onRelease = {})
+        }
+        Row(
+            Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 40.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(36.dp),
+        ) {
+            HoldButton(Icons.AutoMirrored.Filled.RotateLeft, "Turn left", onHold = { drive(0.0, 0.6) }, onRelease = {})
+            HoldButton(Icons.AutoMirrored.Filled.RotateRight, "Turn right", onHold = { drive(0.0, -0.6) }, onRelease = {})
+        }
+    }
+
+    if (settingsOpen) {
+        RemoteSettingsDialog(
+            onQuality = { hd -> viewModel.run(if (hd) "HD video" else "SD video") { it.setVideoQuality(hd) } },
+            onChangePin = {
+                settingsOpen = false
+                container.appSettings.setCameraPin(duid, null)
+                pin = ""
+                liveSession.stop()
+            },
+            onDismiss = { settingsOpen = false },
+        )
+    }
+}
+
+/** Grey see-through background of the buttons and panel laid over the video, as in the official view. */
+private val OverlayColor = Color(0xFF8A8F96).copy(alpha = 0.55f)
+
+@Composable
+private fun OverlayCircle(icon: ImageVector, label: String, color: Color = OverlayColor, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = if (enabled) color else color.copy(alpha = 0.3f),
+        contentColor = Color.White,
+        modifier = Modifier.size(56.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp)) }
+    }
+}
+
+@Composable
+private fun PanelButton(icon: ImageVector, label: String, modifier: Modifier, horizontal: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White.copy(alpha = 0.18f),
+        contentColor = Color.White,
+        modifier = modifier,
+    ) {
+        if (horizontal) {
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
+            Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, null, Modifier.size(22.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/** The gear: video quality, and changing the camera pattern this phone uses. */
+@Composable
+private fun RemoteSettingsDialog(onQuality: (Boolean) -> Unit, onChangePin: () -> Unit, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(28.dp), color = PanelColor, contentColor = Color.White) {
+            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Video", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { onQuality(true) }) { Text("HD", color = Color.White) }
+                    OutlinedButton(onClick = { onQuality(false) }) { Text("SD", color = Color.White) }
                 }
-                OutlinedButton(
-                    onClick = { viewModel.run("Returning to dock") { it.dock() } },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = CircleShape,
-                ) {
-                    Icon(Icons.Default.Home, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text("Return to dock")
-                }
+                TextButton(onClick = onChangePin) { Text("Change camera pattern", color = Color.White) }
             }
         }
     }
@@ -236,8 +310,6 @@ private fun VideoArea(
     onRetry: () -> Unit,
     onEnable: () -> Unit,
     onChangePin: () -> Unit,
-    micOn: Boolean,
-    onToggleMic: () -> Unit,
 ) {
     if (!liveViewSupported) {
         CameraMessage("Live video isn't available on this platform yet. You can still drive below.")
@@ -277,32 +349,6 @@ private fun VideoArea(
         }
         is CameraLiveSession.State.Streaming -> Box(Modifier.fillMaxSize()) {
             peer?.let { RtcVideoView(it, Modifier.fillMaxSize()) }
-            // Talk through the robot: off by default, the robot's own sound plays either way.
-            Surface(
-                onClick = onToggleMic,
-                shape = CircleShape,
-                color = if (micOn) AppColors.Brand else Color.Black.copy(alpha = 0.55f),
-                contentColor = Color.White,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(52.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (micOn) Icons.Filled.Mic else Icons.Filled.MicOff,
-                        contentDescription = if (micOn) "Stop talking through the robot" else "Talk through the robot",
-                    )
-                }
-            }
-            Text(
-                "LIVE",
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-                    .background(Color(0xFFE53935), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-            )
         }
         is CameraLiveSession.State.Failed -> Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -325,27 +371,6 @@ private fun VideoArea(
     }
 }
 
-/**
- * Hold-to-drive arrows: forward and back, and turning on the spot. While an arrow is held the robot
- * is sent short moves back to back, so it keeps going until the finger lifts.
- */
-@Composable
-private fun DrivePad(
-    onMove: suspend (velocity: Double, omega: Double) -> Unit,
-    onEnd: suspend () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Press and hold to drive", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
-        HoldButton(Icons.Default.KeyboardArrowUp, "Forward", onHold = { onMove(0.3, 0.0) }, onRelease = onEnd)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            HoldButton(Icons.AutoMirrored.Filled.RotateLeft, "Turn left", onHold = { onMove(0.0, 0.6) }, onRelease = onEnd)
-            Spacer(Modifier.size(76.dp))
-            HoldButton(Icons.AutoMirrored.Filled.RotateRight, "Turn right", onHold = { onMove(0.0, -0.6) }, onRelease = onEnd)
-        }
-        HoldButton(Icons.Default.KeyboardArrowDown, "Backward", onHold = { onMove(-0.2, 0.0) }, onRelease = onEnd)
-    }
-}
-
 @Composable
 private fun HoldButton(icon: ImageVector, label: String, onHold: suspend () -> Unit, onRelease: suspend () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -354,7 +379,7 @@ private fun HoldButton(icon: ImageVector, label: String, onHold: suspend () -> U
     var pressed by remember { mutableIntStateOf(0) }
     Surface(
         shape = CircleShape,
-        color = if (pressed > 0) AppColors.Brand else ControlColor,
+        color = if (pressed > 0) AppColors.Brand else OverlayColor,
         contentColor = Color.White,
         modifier = Modifier.size(76.dp).pointerInput(Unit) {
             detectTapGestures(onPress = {
@@ -373,26 +398,6 @@ private fun HoldButton(icon: ImageVector, label: String, onHold: suspend () -> U
         },
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(36.dp)) }
-    }
-}
-
-@Composable
-private fun PetSearchPanel(stateLabel: String, onStart: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Default.Pets, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
-        Text(
-            "The robot leaves the dock and turns until it finds your pet, while you watch above. It starts only from the dock.",
-            color = Color.White.copy(alpha = 0.8f),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Text("Now: $stateLabel", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium)
-        Button(
-            onClick = onStart,
-            colors = ButtonDefaults.buttonColors(containerColor = AppColors.Brand, contentColor = Color.White),
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            shape = CircleShape,
-        ) { Text("Search for pet", fontWeight = FontWeight.SemiBold) }
     }
 }
 
