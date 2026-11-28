@@ -359,7 +359,7 @@ private fun TaskSettingsSheet(
                 } else {
                     SettingRow("Water flow") { water.forEach { (v, l) -> Choice(l, task.waterMode == v) { task = task.copy(waterMode = v) } } }
                 }
-                SettingRow("Mop route") { ROUTES.forEach { (v, l) -> Choice(l, task.mopRoute == v) { task = task.copy(mopRoute = v) } } }
+                SettingRow("Mop route") { ROUTES.filter { it.first !in LocalRefusedRoutes.current }.forEach { (v, l) -> Choice(l, task.mopRoute == v) { task = task.copy(mopRoute = v) } } }
             }
             SettingRow("Cleaning passes") { listOf(1, 2).forEach { n -> Choice("${n}×", task.passes == n) { task = task.copy(passes = n) } } }
 

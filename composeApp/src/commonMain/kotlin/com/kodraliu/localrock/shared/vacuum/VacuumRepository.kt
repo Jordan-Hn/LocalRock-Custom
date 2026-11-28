@@ -422,9 +422,34 @@ class VacuumRepository(
     }
 
     suspend fun setMopMode(mode: Int) {
-        setOneMotorMode("set_mop_mode", session.setMopMode(mode)) { it.copy(mopMode = mode) }
+        val answer = session.setMopMode(mode)
+        if (answer.isRouteRefused()) {
+            // The robot doesn't have this route at all (the a226 has no 301 "Deep"): it is hidden from
+            // now on, and switching through set_clean_motor_mode would only be refused too.
+            rememberRefusedRoute(mode)
+            throw IllegalStateException("This robot doesn't have that mop route, so it has been hidden")
+        }
+        setOneMotorMode("set_mop_mode", answer) { it.copy(mopMode = mode) }
         _mopMode.value = mode
     }
+
+    /** Mop routes this robot has refused as "invalid data"; the route choices leave them out. Kept on the phone. */
+    private val _refusedRoutes = MutableStateFlow<Set<Int>>(emptySet())
+    val refusedRoutes: StateFlow<Set<Int>> = _refusedRoutes
+
+    /** Routes known not to exist on this model, added without asking the robot. */
+    fun addRefusedRoutes(routes: Set<Int>) {
+        _refusedRoutes.update { it + routes }
+    }
+
+    private fun rememberRefusedRoute(route: Int) {
+        _refusedRoutes.update { it + route }
+        offlineCache.writeText("$duid/refused-routes.txt", _refusedRoutes.value.sorted().joinToString(","))
+    }
+
+    private fun V1Response.isRouteRefused(): Boolean =
+        errorCode() == PARAM_FORMAT_REFUSED_CODE &&
+            error?.get("message")?.jsonPrimitive?.contentOrNull?.contains("invalid data", ignoreCase = true) == true
 
     /** Switches suction, water and route in one command, the only way in or out of SmartPlan. */
     suspend fun setCleanMotorMode(fanPower: Int, waterBoxMode: Int, mopMode: Int) {
@@ -1519,6 +1544,9 @@ class VacuumRepository(
      */
     private fun restoreFromOfflineCache() {
         if (demo) return
+        offlineCache.readText("$duid/refused-routes.txt")
+            ?.split(',')?.mapNotNull { it.trim().toIntOrNull() }?.toSet()
+            ?.let { _refusedRoutes.value = it }
         offlineCache.readText("$duid/status.json")
             ?.let { runCatching { ProdJson.decodeFromString(VacuumStatus.serializer(), it) }.getOrNull() }
             ?.let { saved -> _status.update { if (it == VacuumStatus()) saved else it } }

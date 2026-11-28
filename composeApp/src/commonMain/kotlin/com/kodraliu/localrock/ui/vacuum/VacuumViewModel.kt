@@ -330,6 +330,9 @@ class VacuumViewModel(
     }
 
     init {
+        // Known before the robot has to refuse it once: the a226 (Qrevo Edge 2 Pro / Curv 2 Pro) has no
+        // 301 "Deep" route and answers it with "invalid data" (seen 2026-11-29).
+        if (modelName?.endsWith(".a226") == true) repository.addRefusedRoutes(setOf(com.kodraliu.localrock.shared.vacuum.MopRoute.DEEP))
         viewModelScope.launch {
             pendingActions++
             _busy.value = true

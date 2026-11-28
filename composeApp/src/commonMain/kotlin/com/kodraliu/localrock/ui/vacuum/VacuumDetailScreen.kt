@@ -238,9 +238,38 @@ private val ACTIVE_CLEANING_STATES = setOf(
 )
 
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+/** Mop routes the robot on screen has refused; route choices on this screen and its sheets leave them out. */
+internal val LocalRefusedRoutes = androidx.compose.runtime.compositionLocalOf { emptySet<Int>() }
+
+/** [ROUTE_OPTIONS] without the routes this robot refuses. */
+@Composable
+private fun routeOptions(): List<Pair<Int, String>> {
+    val refused = LocalRefusedRoutes.current
+    return ROUTE_OPTIONS.filter { it.first !in refused }
+}
+
 @Composable
 fun VacuumDetailScreen(
+    viewModel: VacuumViewModel,
+    onBack: () -> Unit,
+    onSettings: () -> Unit,
+    onZoneClean: () -> Unit,
+    onMapEdit: () -> Unit,
+    onSchedule: () -> Unit,
+    onCamera: () -> Unit,
+    onRemote: () -> Unit,
+    onPinGo: () -> Unit,
+    onHistory: () -> Unit,
+) {
+    val refusedRoutes by viewModel.repository.refusedRoutes.collectAsState()
+    androidx.compose.runtime.CompositionLocalProvider(LocalRefusedRoutes provides refusedRoutes) {
+        VacuumDetailContent(viewModel, onBack, onSettings, onZoneClean, onMapEdit, onSchedule, onCamera, onRemote, onPinGo, onHistory)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun VacuumDetailContent(
     viewModel: VacuumViewModel,
     onBack: () -> Unit,
     onSettings: () -> Unit,
@@ -1731,8 +1760,8 @@ private fun CleaningModeSheetContent(
                     }
                     val route = @Composable {
                         val options = if (selectedTab == 3 && !supportsCleanEfficiency) {
-                            ROUTE_OPTIONS.filter { it.first == MopRoute.STANDARD || it.first == MopRoute.FAST }
-                        } else ROUTE_OPTIONS
+                            routeOptions().filter { it.first == MopRoute.STANDARD || it.first == MopRoute.FAST }
+                        } else routeOptions()
                         ModeOptionSelector("Route", options.map { it.second }, options.indexOfFirst { it.first == currentRoute }, !busy) { onRouteSelected(options[it].first) }
                     }
 
@@ -1859,8 +1888,9 @@ private fun RoomCleanModesEditor(
                             update(mode.copy(fanPower = fan, waterBoxMode = water, mopMode = route))
                         }
                         if (mode.waterBoxMode != WaterBoxMode.OFF) {
-                            ModeOptionSelector("Route", ROUTE_OPTIONS.map { it.second }, ROUTE_OPTIONS.indexOfFirst { it.first == mode.mopMode }, !busy) {
-                                update(mode.copy(mopMode = ROUTE_OPTIONS[it].first))
+                            val routes = routeOptions()
+                            ModeOptionSelector("Route", routes.map { it.second }, routes.indexOfFirst { it.first == mode.mopMode }, !busy) {
+                                update(mode.copy(mopMode = routes[it].first))
                             }
                         }
                     }
