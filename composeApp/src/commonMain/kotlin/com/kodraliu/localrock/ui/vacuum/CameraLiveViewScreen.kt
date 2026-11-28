@@ -173,7 +173,7 @@ fun CameraLiveViewScreen(
         // Top left: back, settings, and the call button that talks through the robot.
         Row(
             Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OverlayCircle(Icons.AutoMirrored.Filled.ArrowBack, "Go back", onClick = onBack)
             OverlayCircle(Icons.Default.Settings, "Video settings", onClick = { settingsOpen = true })
@@ -188,16 +188,16 @@ fun CameraLiveViewScreen(
 
         // Right: the map, and the robot's camera tasks.
         Surface(
-            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 12.dp, end = 12.dp).width(220.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(top = 12.dp, end = 12.dp).width(190.dp),
+            shape = RoundedCornerShape(24.dp),
             color = OverlayColor,
             contentColor = Color.White,
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 parsedMap?.let { map ->
-                    SavedMapImage(map, Modifier.fillMaxWidth().height(110.dp))
+                    SavedMapImage(map, Modifier.fillMaxWidth().height(140.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PanelButton(Icons.Default.LocationOn, "Pin n Go", Modifier.weight(1f), onClick = onPinGo)
                     PanelButton(Icons.Default.Route, "Cruise", Modifier.weight(1f)) {
                         viewModel.run("Cruising") { it.startCruise() }
@@ -212,14 +212,14 @@ fun CameraLiveViewScreen(
         // Bottom left: forward and back. Bottom right: turning on the spot.
         Row(
             Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(start = 40.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(36.dp),
+            horizontalArrangement = Arrangement.spacedBy(30.dp),
         ) {
             HoldButton(Icons.Default.KeyboardArrowUp, "Forward", onHold = { drive(0.3, 0.0) }, onRelease = {})
             HoldButton(Icons.Default.KeyboardArrowDown, "Backward", onHold = { drive(-0.2, 0.0) }, onRelease = {})
         }
         Row(
             Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 40.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(36.dp),
+            horizontalArrangement = Arrangement.spacedBy(30.dp),
         ) {
             HoldButton(Icons.AutoMirrored.Filled.RotateLeft, "Turn left", onHold = { drive(0.0, 0.6) }, onRelease = {})
             HoldButton(Icons.AutoMirrored.Filled.RotateRight, "Turn right", onHold = { drive(0.0, -0.6) }, onRelease = {})
@@ -251,9 +251,9 @@ private fun OverlayCircle(icon: ImageVector, label: String, color: Color = Overl
         shape = CircleShape,
         color = if (enabled) color else color.copy(alpha = 0.3f),
         contentColor = Color.White,
-        modifier = Modifier.size(56.dp),
+        modifier = Modifier.size(42.dp),
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp)) }
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp)) }
     }
 }
 
@@ -261,22 +261,22 @@ private fun OverlayCircle(icon: ImageVector, label: String, color: Color = Overl
 private fun PanelButton(icon: ImageVector, label: String, modifier: Modifier, horizontal: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = Color.White.copy(alpha = 0.18f),
         contentColor = Color.White,
         modifier = modifier,
     ) {
         if (horizontal) {
-            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium)
             }
         } else {
-            Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, null, Modifier.size(22.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge)
+            Column(Modifier.padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, null, Modifier.size(18.dp))
+                Spacer(Modifier.height(2.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -381,7 +381,7 @@ private fun HoldButton(icon: ImageVector, label: String, onHold: suspend () -> U
         shape = CircleShape,
         color = if (pressed > 0) AppColors.Brand else OverlayColor,
         contentColor = Color.White,
-        modifier = Modifier.size(76.dp).pointerInput(Unit) {
+        modifier = Modifier.size(64.dp).pointerInput(Unit) {
             detectTapGestures(onPress = {
                 pressed++
                 val job = scope.launch {
@@ -397,7 +397,7 @@ private fun HoldButton(icon: ImageVector, label: String, onHold: suspend () -> U
             })
         },
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(36.dp)) }
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, modifier = Modifier.size(30.dp)) }
     }
 }
 
