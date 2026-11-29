@@ -125,6 +125,16 @@ class DeviceApi(private val client: HttpClient) {
         resp.sceneWriteResult("update the routine")
     }
 
+    /** Renames a robot. The server keeps the name locally and lists the robot under it from then on. */
+    suspend fun renameDevice(duid: String, name: String) {
+        val resp = client.put("/user/devices/$duid") {
+            setBody(io.ktor.client.request.forms.FormDataContent(parameters { append("name", name) }))
+        }
+        if (!resp.status.isSuccess()) {
+            throw DeviceApiException(resp.status.value, "Couldn't rename the robot (HTTP ${resp.status.value})")
+        }
+    }
+
     suspend fun renameScene(sceneId: Long, name: String) {
         val resp = client.put("/user/scene/$sceneId/name") {
             contentType(ContentType.Application.Json)

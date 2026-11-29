@@ -75,7 +75,11 @@ class VacuumViewModel(
         "Device $duid not found — navigate to DeviceList first to load devices"
     }
 
-    val deviceName: String = device.name
+    /** The robot's name, updated when it is renamed. */
+    val deviceName: StateFlow<String> = container.deviceRepository.devices
+        .map { list -> list.find { it.duid == duid }?.name ?: device.name }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, device.name)
+    private val duid = duid
     val modelName: String? = container.deviceRepository.productsByDuid.value[duid]?.model
     val modelDisplayName: String? = productDisplayName(container.deviceRepository.productsByDuid.value[duid])
     val firmwareVersion: String? = device.fv
@@ -393,7 +397,7 @@ class VacuumViewModel(
                 if (code != 0) {
                     container.messages.showBanner(
                         key = errorBannerKey,
-                        text = "$deviceName: ${VacuumErrorCodes.describe(code)}",
+                        text = "${deviceName.value}: ${VacuumErrorCodes.describe(code)}",
                         severity = MessageSeverity.ERROR,
                     )
                 } else {
@@ -511,6 +515,10 @@ class VacuumViewModel(
     fun saveRoutineSchedules(scene: Scene, schedules: List<RoutineSchedule>, message: String) = run(message) {
         container.deviceRepository.updateSceneParam(scene.id, withRoutineSchedules(scene.param, schedules))
         loadRoutines()
+    }
+
+    fun renameRobot(name: String) = run("Robot renamed to $name") {
+        container.deviceRepository.renameDevice(duid, name)
     }
 
     fun renameRoutine(scene: Scene, name: String) = run("Routine renamed") {

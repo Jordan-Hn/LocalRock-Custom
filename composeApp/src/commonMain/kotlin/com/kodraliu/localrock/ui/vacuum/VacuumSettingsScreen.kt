@@ -52,6 +52,8 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Router
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
@@ -189,6 +191,15 @@ fun VacuumSettingsScreen(
 ) {
     val repository = viewModel.repository
     val mapRotation = 0 // the live map has no rotation setting yet (#81 adds it)
+    val deviceName by viewModel.deviceName.collectAsState()
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming) {
+        RenameRobotDialog(
+            current = deviceName,
+            onConfirm = { name -> renaming = false; viewModel.renameRobot(name) },
+            onDismiss = { renaming = false },
+        )
+    }
     var route by remember { mutableStateOf<SettingsRoute>(SettingsRoute.Root) }
     // Sub-pages are local state, not nav destinations, so system back would leave Settings (#52).
     BackHandler(enabled = route != SettingsRoute.Root) {
@@ -224,7 +235,9 @@ fun VacuumSettingsScreen(
 
     when (route) {
         SettingsRoute.Root -> SettingsRootScreen(
-            modelName = viewModel.modelName,
+            deviceName = deviceName,
+            onRename = { renaming = true },
+            modelName = viewModel.modelDisplayName ?: viewModel.modelName,
             firmwareVersion = viewModel.firmwareVersion,
             firmwareUpdate = firmwareUpdate,
             onCheckUpdate = { route = SettingsRoute.Firmware },
@@ -437,6 +450,8 @@ fun VacuumHistoryScreen(viewModel: VacuumViewModel, onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsRootScreen(
+    deviceName: String,
+    onRename: () -> Unit,
     modelName: String?,
     firmwareVersion: String?,
     firmwareUpdate: FirmwareUpdateState,
@@ -511,6 +526,16 @@ private fun SettingsRootScreen(
                         modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
                     )
                 }
+                item {
+                    SettingsCategoryRow(
+                        icon = Icons.Default.Edit,
+                        iconTint = AppColors.Brand,
+                        title = "Name",
+                        subtitle = deviceName,
+                        onClick = onRename,
+                    )
+                }
+                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
                 item {
                     SettingRowInfo(
                         icon = Icons.Default.Router,
@@ -2327,6 +2352,28 @@ private fun timelineOffset(seconds: Long): String {
 
 
 /** One row of the settings menu. */
+/** Asks for the robot's new name; the server allows up to 64 characters. */
+@Composable
+private fun RenameRobotDialog(current: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(current) }
+    val trimmed = name.trim()
+    val valid = trimmed.isNotEmpty() && trimmed.length <= 64 && trimmed != current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename robot") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(64) },
+                label = { Text("Name") },
+                singleLine = true,
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(trimmed) }, enabled = valid) { Text("Rename") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
 private class SettingsEntry(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val tint: androidx.compose.ui.graphics.Color,

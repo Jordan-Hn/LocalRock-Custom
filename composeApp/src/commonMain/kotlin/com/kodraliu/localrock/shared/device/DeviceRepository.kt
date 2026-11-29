@@ -180,6 +180,14 @@ class DeviceRepository(
         deviceApi.updateSceneParam(sceneId, param)
     }
 
+    /** Renames the robot on the server, then reloads the home so every screen shows the new name. */
+    suspend fun renameDevice(duid: String, name: String) {
+        if (isDemo()) error("The robot can't be renamed in demo mode")
+        deviceApi.renameDevice(duid, name)
+        refresh()
+        if (devices.value.find { it.duid == duid }?.name != name) error("The server didn't keep the new name")
+    }
+
     suspend fun renameScene(sceneId: Long, name: String) {
         if (isDemo()) error("Routines can't be renamed in demo mode")
         deviceApi.renameScene(sceneId, name)

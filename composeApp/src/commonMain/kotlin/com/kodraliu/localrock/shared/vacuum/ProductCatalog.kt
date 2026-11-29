@@ -67,8 +67,20 @@ object ProductCatalog {
         "roborock.vacuum.ss09" to "Roborock Q10 Series",
     )
 
+    /**
+     * Models sold under a different name here than the one Roborock's cloud gives them. The a226 is
+     * "Qrevo Curv 2 Pro" in the cloud's product list but sold as the Qrevo Edge 2 Pro. These win over
+     * the server's name.
+     */
+    private val regionalNames: Map<String, String> = mapOf(
+        "roborock.vacuum.a226" to "Roborock Qrevo Edge 2 Pro",
+    )
+
+    /** The local name for [model] when it is sold under a different one than the cloud's. */
+    fun regionalName(model: String?): String? = model?.let { regionalNames[it] }
+
     /** The name Roborock sells [model] under, or [model] itself when it isn't in the catalog. */
-    fun displayName(model: String?): String? = model?.let { names[it] ?: it }
+    fun displayName(model: String?): String? = model?.let { regionalNames[it] ?: names[it] ?: it }
 }
 
 /**
@@ -76,7 +88,9 @@ object ProductCatalog {
  * without an app update, and otherwise the catalogue's, or the model as reported.
  */
 fun productDisplayName(product: Product?): String? =
-    product?.name?.takeIf { it.isNotBlank() } ?: ProductCatalog.displayName(product?.model)
+    ProductCatalog.regionalName(product?.model)
+        ?: product?.name?.takeIf { it.isNotBlank() }
+        ?: ProductCatalog.displayName(product?.model)
 
 /** The model name to show under the robot's name, or nothing when the robot is simply named after its model. */
 fun modelSubtitle(deviceName: String, modelDisplayName: String?): String? =

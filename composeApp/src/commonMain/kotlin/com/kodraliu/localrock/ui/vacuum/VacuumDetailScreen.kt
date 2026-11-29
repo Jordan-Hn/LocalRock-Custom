@@ -756,6 +756,7 @@ private fun VacuumDetailContent(
         )
     }
 
+    val deviceName by viewModel.deviceName.collectAsState()
     Scaffold(
         topBar = {
             // Name in the middle with what the robot is doing underneath, as a device page reads at a glance.
@@ -763,7 +764,7 @@ private fun VacuumDetailContent(
                 title = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            viewModel.deviceName,
+                            deviceName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
