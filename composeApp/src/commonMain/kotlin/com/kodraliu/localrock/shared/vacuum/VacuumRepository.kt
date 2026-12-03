@@ -281,6 +281,7 @@ class VacuumRepository(
 
     suspend fun pause(): V1Response = session.appPause().requireOk("app_pause")
     suspend fun stopCleaning(): V1Response = session.appStop().requireOk("app_stop")
+    suspend fun skipCurrentRoom(): V1Response = session.skipCurrentRoom().requireOk("app_skip_current_cleaning_area")
     suspend fun dock(): V1Response = session.appCharge().requireOk("app_charge")
 
     suspend fun resumeCleaning(): V1Response {

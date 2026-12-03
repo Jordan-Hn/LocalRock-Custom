@@ -81,6 +81,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WaterDrop
@@ -686,6 +687,7 @@ private fun VacuumDetailContent(
             },
             onClearSelection = { selectedRoomIds = emptyList() },
             onPause = { viewModel.run { it.pause() } },
+            onSkipRoom = { viewModel.run("Skipping to the next room") { it.skipCurrentRoom() } },
             onResume = { viewModel.run("Cleaning resumed") { it.resumeCleaning() } },
             onStop = {
                 sessionRoomIds = emptyList()
@@ -3074,6 +3076,7 @@ private fun CleanPanel(
     onCleanRooms: () -> Unit,
     onClearSelection: () -> Unit,
     onPause: () -> Unit,
+    onSkipRoom: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
     onDock: () -> Unit,
@@ -3157,6 +3160,14 @@ private fun CleanPanel(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     // Mid-clean it sends the robot home at once; otherwise it opens the dock's controls.
                     SideAction(Icons.Default.Home, "Dock", enabled = !busy, onClick = if (active) onDock else onDockMenu)
+                }
+            }
+            // Whole-home and room cleans go room by room; the robot can leave the one it is in.
+            if (status.state == VacuumStateCodes.CLEANING || status.state == VacuumStateCodes.SEGMENT_CLEANING) {
+                OutlinedButton(onClick = onSkipRoom, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.SkipNext, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Skip this room")
                 }
             }
         }

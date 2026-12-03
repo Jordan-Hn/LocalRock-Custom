@@ -17,6 +17,10 @@ private val StatusJson = Json {
 suspend fun VacuumSession.appStart(): V1Response = sendCommand("app_start")
 suspend fun VacuumSession.appPause(): V1Response = sendCommand("app_pause")
 suspend fun VacuumSession.appStop(): V1Response = sendCommand("app_stop")
+// The official app's skip during a clean: the robot leaves the room it is in and goes on to the next.
+// Source 2 is the app. The a226 answers ["ok"] (and ignores it when idle).
+suspend fun VacuumSession.skipCurrentRoom(): V1Response =
+    sendCommandRaw("app_skip_current_cleaning_area", kotlinx.serialization.json.buildJsonObject { put("source", kotlinx.serialization.json.JsonPrimitive(2)) })
 suspend fun VacuumSession.appCharge(): V1Response = sendCommand("app_charge")
 
 suspend fun VacuumSession.appRooms(): V1Response = sendCommand("get_room_mapping")
