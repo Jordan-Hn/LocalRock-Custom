@@ -39,6 +39,8 @@ import com.kodraliu.localrock.shared.vacuum.isSmartPlanSupported
 import com.kodraliu.localrock.shared.vacuum.isWaterSlideSupported
 import com.kodraliu.localrock.shared.vacuum.newFeatureBit
 import com.kodraliu.localrock.shared.vacuum.productDisplayName
+import com.kodraliu.localrock.shared.vacuum.DockErrorCodes
+import com.kodraliu.localrock.shared.vacuum.dockProblems
 import com.kodraliu.localrock.shared.vacuum.showsBetaPage
 import com.kodraliu.localrock.shared.vacuum.supportedBetaFeatures
 import com.kodraliu.localrock.shared.vacuum.unlistedAdvertisedFeatures
@@ -57,6 +59,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -138,6 +141,7 @@ class VacuumViewModel(
     val status = repository.status
 
     private val errorBannerKey = "robot-error-${device.duid}"
+    private val dockBannerKey = "robot-dock-${device.duid}"
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -387,6 +391,18 @@ class VacuumViewModel(
             }
         }
 
+        // Shown for as long as it lasts, so a dock problem from before the app started is seen too.
+        viewModelScope.launch {
+            status.map { it.dockProblems() }.distinctUntilChanged().collect { problems ->
+                if (problems.isEmpty()) container.messages.dismissBanner(dockBannerKey)
+                else container.messages.showBanner(
+                    key = dockBannerKey,
+                    text = "${deviceName.value}: ${problems.joinToString(". ") { DockErrorCodes.describe(it) }}",
+                    severity = MessageSeverity.WARNING,
+                )
+            }
+        }
+
         viewModelScope.launch {
             status.collect { s ->
                 if ((s.state != null || s.battery != null) && !repository.unresponsive.value) {
@@ -426,6 +442,7 @@ class VacuumViewModel(
 
     override fun onCleared() {
         container.messages.dismissBanner(errorBannerKey)
+        container.messages.dismissBanner(dockBannerKey)
         repository.detach()
     }
 

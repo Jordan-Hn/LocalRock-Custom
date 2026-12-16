@@ -493,14 +493,7 @@ class VacuumRepository(
     }
 
     suspend fun fetchConsumableStatus() {
-        val resp = session.getConsumableStatus()
-        val result = resp.result ?: return
-        val obj: JsonObject = when (result) {
-            is JsonArray -> result.firstOrNull()?.jsonObject ?: return
-            is JsonObject -> result
-            else -> return
-        }
-        _consumableStatus.value = ConsumableJson.decodeFromJsonElement(ConsumableStatus.serializer(), obj)
+        _consumableStatus.value = ConsumableStatus.parse(session.getConsumableStatus().result) ?: return
     }
 
 
@@ -537,7 +530,10 @@ class VacuumRepository(
         return if (events.isEmpty()) null else CleanTimeline.build(events)
     }
 
-    suspend fun resetConsumable(field: String) { session.resetConsumable(field) }
+    suspend fun resetConsumable(field: String) {
+        session.resetConsumable(field).requireOk("reset_consumable")
+        fetchConsumableStatus()
+    }
 
     suspend fun findMe() { session.findMe() }
 
@@ -1597,7 +1593,6 @@ class VacuumRepository(
 
     private companion object {
         val HEX = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f')
-        val ConsumableJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
         const val MAP_FAST_POLL_MS = 8_000L
         /** Gap between map requests while the robot moves, so its marker follows it closely. */
         const val MAP_LIVE_POLL_MS = 1_500L

@@ -189,7 +189,7 @@ class AppContainer(
         val wanted = when (event) {
             is RobotEvent.Error -> appSettings.notifyErrors.value
             is RobotEvent.CleanFinished -> appSettings.notifyFinished.value
-            is RobotEvent.DockAlert -> appSettings.notifyDock.value
+            is RobotEvent.DockAlert, is RobotEvent.DustBagReminder -> appSettings.notifyDock.value
         }
         if (!wanted) return
         val notification = event.toNotification(device.duid, device.name)

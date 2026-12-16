@@ -1,5 +1,6 @@
 package com.kodraliu.localrock.shared.notify
 
+import com.kodraliu.localrock.shared.vacuum.ConsumableStatus
 import com.kodraliu.localrock.shared.vacuum.DockErrorCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumStateCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumStatus
@@ -50,6 +51,31 @@ class RobotEventsTest {
             listOf(RobotEvent.DockAlert(DockErrorCodes.WATER_EMPTY), RobotEvent.DockAlert(DockErrorCodes.DIRTY_TANK_FULL)),
             events(docked, empty, empty, full),
         )
+    }
+
+    // dss as the a226 sent it: 1188 with the clean water empty, 1192 once refilled. 1124 is 1188 with the bag bits at 1.
+    @Test
+    fun a_dust_bag_problem_hidden_behind_the_water_code_is_announced() {
+        val fine = docked.copy(dockStatus = 1192)
+        val water = docked.copy(dockErrorStatus = DockErrorCodes.WATER_EMPTY, dockStatus = 1188)
+        val both = water.copy(dockStatus = 1124)
+        assertEquals(listOf(RobotEvent.DockAlert(DockErrorCodes.WATER_EMPTY)), events(fine, water, water, fine))
+        assertEquals(
+            listOf(RobotEvent.DockAlert(DockErrorCodes.WATER_EMPTY), RobotEvent.DockAlert(DockErrorCodes.DUST_BAG_PROBLEM)),
+            events(fine, water, both, both),
+        )
+        val bag = docked.copy(dockErrorStatus = DockErrorCodes.DUCT_BLOCKAGE, dockStatus = 1128)
+        assertEquals(
+            listOf(RobotEvent.DockAlert(DockErrorCodes.DUCT_BLOCKAGE), RobotEvent.DockAlert(DockErrorCodes.WATER_EMPTY)),
+            events(fine, bag, both),
+        )
+    }
+
+    @Test
+    fun the_dust_bag_reminder_comes_near_the_end_at_the_end_and_every_ten_after() {
+        val due = (1L..115L).filter { ConsumableStatus.dustBagReminderDue(it - 1, it) }
+        assertEquals(listOf(81L, 90L, 100L, 110L), due)
+        assertEquals(false, ConsumableStatus.dustBagReminderDue(95, 0))
     }
 
     @Test

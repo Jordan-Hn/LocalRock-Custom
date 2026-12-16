@@ -308,7 +308,7 @@ fun VacuumSettingsScreen(
         SettingsRoute.Maintenance -> MaintenanceScreen(
             consumables = consumables,
             onRefresh = { scope.launch { runCatching { repository.fetchConsumableStatus() } } },
-            onReset = { field -> scope.launch { runCatching { repository.resetConsumable(field) } } },
+            onReset = { field -> viewModel.run("Counter reset") { it.resetConsumable(field) } },
             onBack = { route = SettingsRoute.Root },
         )
         SettingsRoute.DockSettings -> DockSettingsScreen(
@@ -849,11 +849,16 @@ private fun MaintenanceScreen(
                     }
                     item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
                     item {
+                        val empties = consumables.dustCollections
                         ConsumableItem(
                             icon = Icons.Default.Delete,
                             iconTint = AppColors.AccentCyan,
                             title = "Dust Bag",
-                            detail = "Replace as needed.",
+                            percent = empties?.let { ConsumableStatus.percentLeft(it, ConsumableStatus.DUST_BAG_LIFETIME_RUNS) },
+                            detail = if (empties == null) "Replace as needed." else
+                                "Emptied into $empties times; a bag lasts about ${ConsumableStatus.DUST_BAG_LIFETIME_RUNS}. " +
+                                    "An estimate, so reset it when you fit a new bag.",
+                            onReset = empties?.let { { onReset("dust_collection_work_times") } },
                         )
                     }
                 }

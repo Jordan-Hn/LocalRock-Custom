@@ -1,9 +1,11 @@
 package com.kodraliu.localrock.shared.notify
 
 import com.kodraliu.localrock.shared.model.Device
+import com.kodraliu.localrock.shared.vacuum.ConsumableStatus
 import com.kodraliu.localrock.shared.vacuum.VacuumSession
 import com.kodraliu.localrock.shared.vacuum.VacuumStatus
 import com.kodraliu.localrock.shared.vacuum.applyDpsPush
+import com.kodraliu.localrock.shared.vacuum.getConsumableStatus
 import com.kodraliu.localrock.shared.vacuum.getStatus
 import com.kodraliu.localrock.shared.vacuum.merge
 import kotlinx.coroutines.CancellationException
@@ -94,10 +96,28 @@ class RobotMonitor(
                     }
                 }
                 var tick = 0
+                var empties: Long? = null
+                var countDue = true
                 while (isActive) {
                     runCatching { session.ensureSubscribed() }
                     val fresh = quietly { session.getStatus() }
                     if (fresh != null) advance { it.merge(fresh) }
+
+                    // The dustbin is emptied at the end of a run, so that is when the count is worth asking
+                    // for; a failed request is tried again on the next poll.
+                    if (lock.withLock { detector.runInProgress }) {
+                        countDue = true
+                    } else if (fresh != null && countDue) {
+                        quietly { ConsumableStatus.parse(session.getConsumableStatus().result) }?.let { used ->
+                            countDue = false
+                            val now = used.dustCollections
+                            val before = empties
+                            if (now != null && before != null && ConsumableStatus.dustBagReminderDue(before, now)) {
+                                onEvent(device, RobotEvent.DustBagReminder(now))
+                            }
+                            empties = now
+                        }
+                    }
 
                     val cleaning = lock.withLock { detector.runInProgress && status.state in CLEANING_STATES }
                     if (cleaning && wantsRoom() && tick % ROOM_EVERY_N_POLLS == 0) {

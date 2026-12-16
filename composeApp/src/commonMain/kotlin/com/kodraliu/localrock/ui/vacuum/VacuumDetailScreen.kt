@@ -172,7 +172,9 @@ import com.kodraliu.localrock.shared.model.Scene
 import com.kodraliu.localrock.shared.vacuum.DockCapabilities
 import com.kodraliu.localrock.shared.http.currentEpochSeconds
 import kotlinx.datetime.Instant
+import com.kodraliu.localrock.shared.vacuum.ConsumableStatus
 import com.kodraliu.localrock.shared.vacuum.DockErrorCodes
+import com.kodraliu.localrock.shared.vacuum.dockProblems
 import com.kodraliu.localrock.shared.vacuum.DockSettings
 import com.kodraliu.localrock.shared.vacuum.FloorMap
 import com.kodraliu.localrock.shared.vacuum.MopRoute
@@ -498,25 +500,30 @@ private fun VacuumDetailContent(
                 },
             )
 
-            DetailPanel.Dock -> DockSheetContent(
-                status = status,
-                busy = busy,
-                dockSettings = dockSettings,
-                dockCapabilities = dockCapabilities,
-                onEmptyDustbin = { panel = null; viewModel.run { it.collectDust() } },
-                onWashMop = { panel = null; viewModel.run { it.washMop() } },
-                // Dry keeps the sheet open so the drying status row appears in place.
-                onDryMop = { viewModel.run { it.startDryer() } },
-                onStopDry = { viewModel.run { it.stopDryer() } },
-                onWashModeChange = { mode -> viewModel.run { repo -> repo.setWashMode(mode) } },
-                onWashFrequencyChange = { mode, minutes -> viewModel.run { repo -> repo.setWashFrequency(mode, minutes) } },
-                onAutoEmptyModeChange = { mode -> viewModel.run { repo -> repo.setAutoEmptyMode(mode) } },
-                onReturnToDock = {
-                    panel = null
-                    sessionRoomIds = emptyList()
-                    viewModel.run("Returning to dock") { it.dock() }
-                },
-            )
+            DetailPanel.Dock -> {
+                val consumables by viewModel.repository.consumableStatus.collectAsState()
+                LaunchedEffect(Unit) { runCatching { viewModel.repository.fetchConsumableStatus() } }
+                DockSheetContent(
+                    status = status,
+                    dustBagEmpties = consumables?.dustCollections,
+                    busy = busy,
+                    dockSettings = dockSettings,
+                    dockCapabilities = dockCapabilities,
+                    onEmptyDustbin = { panel = null; viewModel.run { it.collectDust() } },
+                    onWashMop = { panel = null; viewModel.run { it.washMop() } },
+                    // Dry keeps the sheet open so the drying status row appears in place.
+                    onDryMop = { viewModel.run { it.startDryer() } },
+                    onStopDry = { viewModel.run { it.stopDryer() } },
+                    onWashModeChange = { mode -> viewModel.run { repo -> repo.setWashMode(mode) } },
+                    onWashFrequencyChange = { mode, minutes -> viewModel.run { repo -> repo.setWashFrequency(mode, minutes) } },
+                    onAutoEmptyModeChange = { mode -> viewModel.run { repo -> repo.setAutoEmptyMode(mode) } },
+                    onReturnToDock = {
+                        panel = null
+                        sessionRoomIds = emptyList()
+                        viewModel.run("Returning to dock") { it.dock() }
+                    },
+                )
+            }
 
             DetailPanel.CleaningMode -> {
                 val vacuumThenMop = status.cleanSequenceType == 1
@@ -1962,6 +1969,7 @@ private fun CountSelector(selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun DockSheetContent(
     status: VacuumStatus,
+    dustBagEmpties: Long?,
     busy: Boolean,
     dockSettings: DockSettings,
     dockCapabilities: DockCapabilities,
@@ -1985,7 +1993,7 @@ private fun DockSheetContent(
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 340.dp)) {
             when (selectedTab) {
-                0 -> DockControlTab(status, busy, onEmptyDustbin, onWashMop, onDryMop, onStopDry, onReturnToDock)
+                0 -> DockControlTab(status, dustBagEmpties, busy, onEmptyDustbin, onWashMop, onDryMop, onStopDry, onReturnToDock)
                 1 -> DockSettingsTab(
                     dockSettings, dockCapabilities, status.dockType, status.dockStatus, busy,
                     onWashModeChange, onWashFrequencyChange, onAutoEmptyModeChange,
@@ -1998,6 +2006,7 @@ private fun DockSheetContent(
 @Composable
 private fun DockControlTab(
     status: VacuumStatus,
+    dustBagEmpties: Long?,
     busy: Boolean,
     onEmptyDustbin: () -> Unit,
     onWashMop: () -> Unit,
@@ -2006,7 +2015,6 @@ private fun DockControlTab(
     onReturnToDock: () -> Unit,
 ) {
     val waterAttached = status.waterBoxStatus == 1
-    val dockError = status.dockErrorStatus
     val drying = status.dryStatus == 1 || status.state == VacuumStateCodes.DRYING_MOP
     val docked = isDocked(status.state)
 
@@ -2027,46 +2035,39 @@ private fun DockControlTab(
             Text(if (docked) "On the dock" else "Return to dock", fontWeight = FontWeight.SemiBold)
         }
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            DockStatusRow(
-                label = "Clean water tank",
-                value = when {
-                    dockError == null -> "Unknown"
-                    dockError == DockErrorCodes.WATER_EMPTY -> "Empty — refill"
-                    else -> "OK"
-                },
+            val problems = status.dockProblems()
+            val unknown = status.dockErrorStatus == null && status.dockStatus == null
+            val bagProblem = problems.firstOrNull { it in DockErrorCodes.DUST_CODES }
+            @Composable
+            fun itemRow(label: String, problem: String?, fine: String = "OK") = DockStatusRow(
+                label = label,
+                value = if (unknown) "Unknown" else problem ?: fine,
                 color = when {
-                    dockError == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                    dockError == DockErrorCodes.WATER_EMPTY -> MaterialTheme.colorScheme.error
+                    unknown -> MaterialTheme.colorScheme.onSurfaceVariant
+                    problem != null -> MaterialTheme.colorScheme.error
                     else -> AppColors.Good
                 },
             )
-            DockStatusRow(
-                label = "Dirty water tank",
-                value = when (dockError) {
-                    null -> "Unknown"
-                    DockErrorCodes.DIRTY_TANK_FULL -> "Full — empty it"
-                    DockErrorCodes.DIRTY_TANK_LATCH_OPEN -> "Latch open"
-                    else -> "OK"
-                },
-                color = when (dockError) {
-                    null -> MaterialTheme.colorScheme.onSurfaceVariant
-                    DockErrorCodes.DIRTY_TANK_FULL, DockErrorCodes.DIRTY_TANK_LATCH_OPEN -> MaterialTheme.colorScheme.error
-                    else -> AppColors.Good
+            itemRow("Clean water tank", "Empty, refill it".takeIf { DockErrorCodes.WATER_EMPTY in problems })
+            itemRow(
+                "Dirty water tank",
+                when {
+                    DockErrorCodes.DIRTY_TANK_LATCH_OPEN in problems -> "Latch open"
+                    DockErrorCodes.DIRTY_TANK_FULL in problems -> "Full, empty it"
+                    else -> null
                 },
             )
-            DockStatusRow(
-                label = "Dust bag",
-                value = when (dockError) {
-                    null -> "Unknown"
+            itemRow(
+                "Dust bag",
+                when (bagProblem) {
+                    null -> null
                     DockErrorCodes.NO_DUSTBIN -> "Missing"
-                    DockErrorCodes.DUCT_BLOCKAGE -> "Duct blocked"
-                    else -> "OK"
+                    DockErrorCodes.DUCT_BLOCKAGE -> "Full or duct blocked"
+                    DockErrorCodes.DUST_BAG_PROBLEM -> "Check the bag"
+                    else -> "Can't empty"
                 },
-                color = when (dockError) {
-                    null -> MaterialTheme.colorScheme.onSurfaceVariant
-                    DockErrorCodes.NO_DUSTBIN, DockErrorCodes.DUCT_BLOCKAGE -> MaterialTheme.colorScheme.error
-                    else -> AppColors.Good
-                },
+                // Counted, not measured: see ConsumableStatus.DUST_BAG_LIFETIME_RUNS.
+                fine = dustBagEmpties?.let { "OK, about ${(it * 100 / ConsumableStatus.DUST_BAG_LIFETIME_RUNS).coerceAtMost(100)}% full" } ?: "OK",
             )
             if (drying) {
                 DockStatusRow(

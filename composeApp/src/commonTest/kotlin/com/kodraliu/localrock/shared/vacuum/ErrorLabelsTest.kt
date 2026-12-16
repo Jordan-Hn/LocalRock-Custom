@@ -27,6 +27,6 @@ class ErrorLabelsTest {
     @Test
     fun dockLabelsFallBackToTheOfficialTable() {
         assertEquals("Drain error", DockErrorCodes.describe(49))
-        assertEquals("Dock dust duct blocked", DockErrorCodes.describe(34))
+        assertEquals("Dust bag full or dock air duct blocked", DockErrorCodes.describe(34))
     }
 }

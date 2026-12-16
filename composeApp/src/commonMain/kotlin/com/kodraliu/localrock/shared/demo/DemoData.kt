@@ -113,6 +113,8 @@ object DemoData {
         waterBoxCustomMode = 202,
         chargeStatus = 1,
         dryStatus = 0,
+        dockErrorStatus = 0,
+        dockStatus = 1192,
     )
 
     val consumable: ConsumableStatus = ConsumableStatus(
@@ -120,6 +122,7 @@ object DemoData {
         sideBrushWorkTime = 30L * 3600,
         filterWorkTime = 40L * 3600,
         sensorDirtyTime = 8L * 3600,
+        dustCollections = 56,
     )
 
     val cleanSummary: CleanSummary = CleanSummary(

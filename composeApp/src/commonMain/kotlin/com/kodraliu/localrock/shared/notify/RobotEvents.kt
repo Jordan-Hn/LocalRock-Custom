@@ -1,9 +1,11 @@
 package com.kodraliu.localrock.shared.notify
 
+import com.kodraliu.localrock.shared.vacuum.ConsumableStatus
 import com.kodraliu.localrock.shared.vacuum.DockErrorCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumErrorCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumStateCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumStatus
+import com.kodraliu.localrock.shared.vacuum.dockProblems
 
 /** Something about a robot that is worth interrupting someone for. */
 sealed interface RobotEvent {
@@ -15,6 +17,9 @@ sealed interface RobotEvent {
 
     /** The dock needs attention: water empty, dirty tank full, and so on. */
     data class DockAlert(val code: Int) : RobotEvent
+
+    /** The dock has emptied into the same bag about as often as a bag lasts. A count, not a measurement. */
+    data class DustBagReminder(val empties: Long) : RobotEvent
 }
 
 /**
@@ -43,9 +48,14 @@ class RobotEventDetector {
             events += RobotEvent.Error(error)
         }
 
-        val dock = next.dockErrorStatus
-        if (dock != null && dock != 0 && prev.dockErrorStatus != null && prev.dockErrorStatus != dock) {
-            events += RobotEvent.DockAlert(dock)
+        if (prev.dockErrorStatus != null) {
+            val before = prev.dockProblems()
+            val bagKnown = before.any { it in DockErrorCodes.DUST_CODES }
+            for (problem in next.dockProblems() - before) {
+                // The same bag problem, its own code now hidden behind another one.
+                if (problem == DockErrorCodes.DUST_BAG_PROBLEM && bagKnown) continue
+                events += RobotEvent.DockAlert(problem)
+            }
         }
 
         if (next.state in CLEANING_STATES) {
@@ -97,6 +107,12 @@ fun RobotEvent.toNotification(duid: String, deviceName: String): RobotNotificati
     is RobotEvent.Error -> RobotNotification(duid, deviceName, VacuumErrorCodes.describe(code), alert = true)
     is RobotEvent.DockAlert -> RobotNotification(duid, deviceName, DockErrorCodes.describe(code), alert = true)
     is RobotEvent.CleanFinished -> RobotNotification(duid, deviceName, finishedText(areaMm2, seconds), alert = false)
+    is RobotEvent.DustBagReminder -> RobotNotification(
+        duid, deviceName,
+        (if (empties < ConsumableStatus.DUST_BAG_LIFETIME_RUNS) "Dust bag probably nearly full" else "Dust bag probably full") +
+            ": emptied into $empties times",
+        alert = true,
+    )
 }
 
 private fun finishedText(areaMm2: Long?, seconds: Long?): String {

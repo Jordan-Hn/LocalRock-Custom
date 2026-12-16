@@ -71,16 +71,29 @@ const val MAP_STATUS_PRESENT = 1
 
 object DockErrorCodes {
     const val OK = 0
+    const val NO_BIN_OR_FILTER = 32
+    const val FAN_ERROR = 33
+
+    /** The dock could not suck the dustbin empty. It can't tell a full bag from a blocked duct. */
     const val DUCT_BLOCKAGE = 34
+    const val VOLTAGE_ERROR = 35
     const val WATER_EMPTY = 38
     const val DIRTY_TANK_FULL = 39
     const val DIRTY_TANK_LATCH_OPEN = 44
     const val NO_DUSTBIN = 46
     const val CLEANING_TANK_FULL_OR_BLOCKED = 53
 
+    /** Not a robot code: the bag's own status reports a problem while the one error slot holds another. */
+    const val DUST_BAG_PROBLEM = -1
+
+    /** Everything that stops the dustbin being emptied. */
+    val DUST_CODES = setOf(NO_BIN_OR_FILTER, FAN_ERROR, DUCT_BLOCKAGE, VOLTAGE_ERROR, NO_DUSTBIN, DUST_BAG_PROBLEM)
+
     fun describe(code: Int): String = when (code) {
         OK -> ""
-        DUCT_BLOCKAGE -> "Dock dust duct blocked"
+        FAN_ERROR -> "Dock dust fan error: check the dust bag and cover"
+        DUCT_BLOCKAGE -> "Dust bag full or dock air duct blocked"
+        DUST_BAG_PROBLEM -> "Check the dock's dust bag"
         WATER_EMPTY -> "Clean water tank empty"
         DIRTY_TANK_FULL -> "Dirty water tank full"
         DIRTY_TANK_LATCH_OPEN -> "Dirty water tank latch open"
@@ -90,6 +103,23 @@ object DockErrorCodes {
     }
 }
 
+
+/**
+ * One item of `dss`, two bits each: 1 is a problem, 2 is fine, 0 is not reported. Seen on the a226 on
+ * 2026-12-16: the clean water bits went from 1 to 2 as dock_error_status went from 38 to 0.
+ */
+private fun VacuumStatus.dockItemHasProblem(shift: Int): Boolean = dockStatus?.let { (it shr shift) and 3 } == 1
+
+/**
+ * Everything wrong at the dock, as [DockErrorCodes]. dock_error_status holds one code at a time, so an
+ * empty water tank hides a full dust bag; `dss` reports each item on its own and fills in the rest.
+ */
+fun VacuumStatus.dockProblems(): Set<Int> = buildSet {
+    dockErrorStatus?.takeIf { it != DockErrorCodes.OK }?.let { add(it) }
+    if (dockItemHasProblem(2)) add(DockErrorCodes.WATER_EMPTY)
+    if (dockItemHasProblem(4) && DockErrorCodes.DIRTY_TANK_LATCH_OPEN !in this) add(DockErrorCodes.DIRTY_TANK_FULL)
+    if (dockItemHasProblem(6) && none { it in DockErrorCodes.DUST_CODES }) add(DockErrorCodes.DUST_BAG_PROBLEM)
+}
 
 /** True when the robot sits on its dock and is not in the middle of a clean. */
 fun VacuumStatus.isDockedAndIdle(): Boolean =

@@ -269,7 +269,7 @@ private fun NotificationSettings() {
     SwitchRow("Cleaning finished", null, finished, settings::setNotifyFinished)
     SwitchRow(
         title = "Dock needs attention",
-        description = "Clean water empty, dirty water full, dust bag missing.",
+        description = "Clean water empty, dirty water full, dust bag missing, full or blocked.",
         checked = dock,
         onCheckedChange = settings::setNotifyDock,
     )
