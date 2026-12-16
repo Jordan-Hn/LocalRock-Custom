@@ -1,5 +1,8 @@
 package com.kodraliu.localrock.ui.vacuum
 
+import com.kodraliu.localrock.shared.vacuum.DndAction
+import com.kodraliu.localrock.shared.vacuum.CarePart
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -163,6 +166,7 @@ import kotlin.math.roundToInt
 private sealed interface SettingsRoute {
     data object Root : SettingsRoute
     data object Maintenance : SettingsRoute
+    data object Status : SettingsRoute
     data object DockSettings : SettingsRoute
     data object RobotSettings : SettingsRoute
     data object VoiceAssistant : SettingsRoute
@@ -200,7 +204,13 @@ fun VacuumSettingsScreen(
             onDismiss = { renaming = false },
         )
     }
-    var route by remember { mutableStateOf<SettingsRoute>(SettingsRoute.Root) }
+    var route by remember { mutableStateOf<SettingsRoute>(if (viewModel.openMaintenance) SettingsRoute.Maintenance else SettingsRoute.Root) }
+    LaunchedEffect(Unit) {
+        if (viewModel.openMaintenance) {
+            viewModel.openMaintenance = false
+            runCatching { repository.fetchConsumableStatus() }
+        }
+    }
     // Sub-pages are local state, not nav destinations, so system back would leave Settings (#52).
     BackHandler(enabled = route != SettingsRoute.Root) {
         route = if (route == SettingsRoute.Valley) SettingsRoute.DockSettings else SettingsRoute.Root
@@ -247,6 +257,7 @@ fun VacuumSettingsScreen(
             onManageMaps = onManageMaps,
             onRemoteView = onRemoteView,
             onPinGo = onPinGo,
+            onStatus = { route = SettingsRoute.Status },
             onMaintenance = {
                 scope.launch { runCatching { repository.fetchConsumableStatus() } }
                 route = SettingsRoute.Maintenance
@@ -305,6 +316,28 @@ fun VacuumSettingsScreen(
             onToggle = { id, on -> viewModel.report { it.setBetaFeature(id, on) } },
             onBack = { route = SettingsRoute.Root },
         )
+        SettingsRoute.Status -> Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Status") },
+                    navigationIcon = {
+                        IconButton(onClick = { route = SettingsRoute.Root }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    },
+                )
+            },
+        ) { padding ->
+            LaunchedEffect(Unit) { runCatching { repository.fetchConsumableStatus() } }
+            CenteredContent {
+                StatusContent(
+                    status = status,
+                    consumables = consumables,
+                    busy = busy,
+                    onResolved = { viewModel.run("Marked as fixed") { it.resolveDockError() } },
+                    onMaintenance = { route = SettingsRoute.Maintenance },
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            }
+        }
         SettingsRoute.Maintenance -> MaintenanceScreen(
             consumables = consumables,
             onRefresh = { scope.launch { runCatching { repository.fetchConsumableStatus() } } },
@@ -352,6 +385,8 @@ fun VacuumSettingsScreen(
         SettingsRoute.VoiceAssistant -> VoiceAssistantSettings(viewModel, onBack = { route = SettingsRoute.RobotSettings })
         SettingsRoute.DndMode -> DndScreen(
             dndSettings = dndSettings,
+            busy = busy,
+            onAction = { action, on -> viewModel.run { it.setDndAction(action, on) } },
             onEnable = { sh, sm, eh, em -> scope.launch { runCatching { repository.setDnd(sh, sm, eh, em) } } },
             onDisable = { scope.launch { runCatching { repository.disableDnd() } } },
             onBack = { route = SettingsRoute.Root },
@@ -462,6 +497,7 @@ private fun SettingsRootScreen(
     onManageMaps: () -> Unit,
     onRemoteView: () -> Unit,
     onPinGo: () -> Unit,
+    onStatus: () -> Unit,
     onMaintenance: () -> Unit,
     onCarpet: () -> Unit,
     onFloor: (() -> Unit)?,
@@ -489,6 +525,7 @@ private fun SettingsRootScreen(
                 // The official menu's order: history first, then schedules, upkeep, cleaning, dock,
                 // obstacles, maps, the camera, extras, the robot itself, and the manual-drive tools.
                 val rows = buildList<SettingsEntry> {
+                    add(SettingsEntry(Icons.Default.MonitorHeart, AppColors.Good, "Status", "Tanks, dust bag, errors and parts at a glance", onStatus))
                     add(SettingsEntry(Icons.Default.History, AppColors.AccentCyan, "Cleaning history", "Past cleaning sessions and totals", onHistory))
                     add(SettingsEntry(Icons.Default.Schedule, AppColors.Brand, "Schedules", "Timed cleans for whole home or rooms", onSchedule))
                     add(SettingsEntry(Icons.Default.Build, AppColors.Good, "Maintenance", "Brush life and consumables", onMaintenance))
@@ -572,6 +609,8 @@ private const val SHOW_FIRMWARE_UPDATE_CHECK = true
 @Composable
 private fun DndScreen(
     dndSettings: DndSettings?,
+    busy: Boolean,
+    onAction: (DndAction, Boolean) -> Unit,
     onEnable: (startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) -> Unit,
     onDisable: () -> Unit,
     onBack: () -> Unit,
@@ -597,7 +636,7 @@ private fun DndScreen(
     ) { padding ->
         CenteredContent {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(padding).padding(16.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Row(
@@ -609,7 +648,7 @@ private fun DndScreen(
                         Text("Enable quiet hours", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             if (enabled) "${formatTime(startHour, startMinute)} – ${formatTime(endHour, endMinute)}"
-                            else "Robot will clean anytime",
+                            else "Off",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -636,13 +675,20 @@ private fun DndScreen(
                         NumberStepper2(label = "Minute", value = endMinute, range = 0..59, step = 15, onValueChange = { endMinute = it; commit() })
                     }
 
+                    DndAction.entries.filter { it.key in settings.actions }.forEach { action ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(action.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Switch(checked = settings.actions[action.key] == 1, enabled = !busy, onCheckedChange = { onAction(action, it) })
+                        }
+                    }
+
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = MaterialTheme.shapes.medium,
                     ) {
                         Text(
-                            "Robot won't start cleaning between ${formatTime(startHour, startMinute)} and ${formatTime(endHour, endMinute)}.",
+                            "The robot is quieter between ${formatTime(startHour, startMinute)} and ${formatTime(endHour, endMinute)}. Schedules and cleans you start yourself still run.",
                             modifier = Modifier.padding(14.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -725,6 +771,17 @@ private fun MaintenanceScreen(
     onReset: (String) -> Unit,
     onBack: () -> Unit,
 ) {
+    // The counters drive the reminders and can't be put back, so a stray tap must not clear one.
+    var confirming by remember { mutableStateOf<CarePart?>(null) }
+    confirming?.let { part ->
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text("Reset ${part.title.lowercase()}?") },
+            text = { Text("Only do this once it has been ${if (part.replace) "replaced" else "cleaned"}. The old count can't be restored.") },
+            confirmButton = { TextButton(onClick = { confirming = null; onReset(part.field) }) { Text("Reset") } },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -765,7 +822,7 @@ private fun MaintenanceScreen(
                             title = "Main Brush",
                             percent = ConsumableStatus.percentLeft(used, ConsumableStatus.MAIN_BRUSH_LIFETIME_S),
                             detail = hoursLeft(used, ConsumableStatus.MAIN_BRUSH_LIFETIME_S),
-                            onReset = { onReset("main_brush_work_time") },
+                            onReset = { confirming = CarePart.MAIN_BRUSH },
                         )
                     }
                     item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
@@ -777,7 +834,7 @@ private fun MaintenanceScreen(
                             title = "Side Brush",
                             percent = ConsumableStatus.percentLeft(used, ConsumableStatus.SIDE_BRUSH_LIFETIME_S),
                             detail = hoursLeft(used, ConsumableStatus.SIDE_BRUSH_LIFETIME_S),
-                            onReset = { onReset("side_brush_work_time") },
+                            onReset = { confirming = CarePart.SIDE_BRUSH },
                         )
                     }
                     item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
@@ -789,7 +846,7 @@ private fun MaintenanceScreen(
                             title = "Filter",
                             percent = ConsumableStatus.percentLeft(used, ConsumableStatus.FILTER_LIFETIME_S),
                             detail = hoursLeft(used, ConsumableStatus.FILTER_LIFETIME_S),
-                            onReset = { onReset("filter_work_time") },
+                            onReset = { confirming = CarePart.FILTER },
                         )
                     }
                     item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
@@ -805,7 +862,7 @@ private fun MaintenanceScreen(
                             percent = percent,
                             detail = cleanState(percent),
                             showPercent = false,
-                            onReset = { onReset("sensor_dirty_time") },
+                            onReset = { confirming = CarePart.SENSORS },
                         )
                     }
                     item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
@@ -828,7 +885,7 @@ private fun MaintenanceScreen(
                                 percent = percent,
                                 detail = cleanState(percent),
                                 showPercent = false,
-                                onReset = { onReset("strainer_work_times") },
+                                onReset = { confirming = CarePart.CLEANING_TRAY },
                             )
                         }
                     }
@@ -843,7 +900,7 @@ private fun MaintenanceScreen(
                                 percent = percent,
                                 detail = cleanState(percent),
                                 showPercent = false,
-                                onReset = { onReset("cleaning_brush_work_times") },
+                                onReset = { confirming = CarePart.MAINTENANCE_BRUSH },
                             )
                         }
                     }
@@ -858,7 +915,7 @@ private fun MaintenanceScreen(
                             detail = if (empties == null) "Replace as needed." else
                                 "Emptied into $empties times; a bag lasts about ${ConsumableStatus.DUST_BAG_LIFETIME_RUNS}. " +
                                     "An estimate, so reset it when you fit a new bag.",
-                            onReset = empties?.let { { onReset("dust_collection_work_times") } },
+                            onReset = empties?.let { { confirming = CarePart.DUST_BAG } },
                         )
                     }
                 }
@@ -875,7 +932,7 @@ private fun hoursLeft(usedSeconds: Long, maxSeconds: Long): String {
 }
 
 private fun cleanState(percent: Int): String = when {
-    percent <= 0 -> "Must clean"
+    percent <= 5 -> "Must clean"
     percent <= 20 -> "Clean soon"
     else -> "Normal"
 }

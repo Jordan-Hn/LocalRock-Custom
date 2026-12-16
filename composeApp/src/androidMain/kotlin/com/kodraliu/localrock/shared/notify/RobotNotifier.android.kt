@@ -121,7 +121,7 @@ private object AndroidRobotNotifier : RobotNotifier {
         val context = appContextOrNull() ?: return
         RobotNotifications.ensureChannels(context)
         // One slot per robot and kind, so a newer alert replaces the one it supersedes.
-        val id = "${notification.duid}-${notification.alert}".hashCode()
+        val id = "${notification.duid}-${notification.alert}${if (notification.care) "-care" else ""}".hashCode()
         val built = NotificationCompat.Builder(
             context,
             if (notification.alert) RobotNotifications.CHANNEL_ALERTS else RobotNotifications.CHANNEL_FINISHED,
@@ -129,6 +129,7 @@ private object AndroidRobotNotifier : RobotNotifier {
             .setSmallIcon(R.drawable.ic_stat_robot)
             .setContentTitle(notification.title)
             .setContentText(notification.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notification.body))
             .setPriority(if (notification.alert) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(if (notification.alert) NotificationCompat.CATEGORY_ERROR else NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(RobotNotifications.openAppIntent(context, notification.duid, id))

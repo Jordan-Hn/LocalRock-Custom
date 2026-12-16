@@ -16,7 +16,7 @@ class BetaFeaturesTest {
         assertEquals(
             listOf(
                 "avoid_collision", "carpet_first", "cleaning_pattern", "collision_mode", "corner_mop_stretch", "dirty_object_detect",
-                "dust_collection_frequency", "gap_deep_clean", "optimize_battery", "pet_supplies_deep_clean", "right_brush_stretch",
+                "dust_collection_frequency", "gap_deep_clean", "lidar_lowering", "optimize_battery", "pet_supplies_deep_clean", "right_brush_stretch",
                 "water_leak_check",
             ),
             supportedBetaFeatures(set).filter { it.bit != null && it.bit != 3 && it.bit != 104 && it.bit != 105 && it.bit != 112 }.map { it.id }.sorted(),

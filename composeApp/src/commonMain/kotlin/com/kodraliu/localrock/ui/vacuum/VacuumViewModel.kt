@@ -498,6 +498,9 @@ class VacuumViewModel(
         repository.setHomeRooms(container.deviceRepository.home.value?.rooms ?: emptyList())
     }
 
+    /** Set just before opening the settings to have them open on the Maintenance page. */
+    var openMaintenance: Boolean = false
+
     /** The tab the remote view opens on; set just before navigating to it. */
     var requestedRemoteTab: RemoteTab = RemoteTab.DRIVE
 

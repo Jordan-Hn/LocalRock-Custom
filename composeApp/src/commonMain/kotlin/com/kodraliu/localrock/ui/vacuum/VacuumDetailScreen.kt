@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.Pause
@@ -87,6 +88,8 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -172,9 +175,6 @@ import com.kodraliu.localrock.shared.model.Scene
 import com.kodraliu.localrock.shared.vacuum.DockCapabilities
 import com.kodraliu.localrock.shared.http.currentEpochSeconds
 import kotlinx.datetime.Instant
-import com.kodraliu.localrock.shared.vacuum.ConsumableStatus
-import com.kodraliu.localrock.shared.vacuum.DockErrorCodes
-import com.kodraliu.localrock.shared.vacuum.dockProblems
 import com.kodraliu.localrock.shared.vacuum.DockSettings
 import com.kodraliu.localrock.shared.vacuum.FloorMap
 import com.kodraliu.localrock.shared.vacuum.MopRoute
@@ -303,6 +303,7 @@ private fun VacuumDetailContent(
     // While the robot does not answer, its last map (with where it was last seen) stands in.
     val parsedMap = remember(liveMap, status.state) { liveMap?.withRobotOnDock(isDocked(status.state)) } ?: lastKnownMap
     val awayFromHome by viewModel.awayFromHome.collectAsState()
+    val consumables by viewModel.repository.consumableStatus.collectAsState()
     val offlineLines = remember(lastKnown, awayFromHome) {
         if (awayFromHome) listOf(
             "Away from home",
@@ -501,11 +502,8 @@ private fun VacuumDetailContent(
             )
 
             DetailPanel.Dock -> {
-                val consumables by viewModel.repository.consumableStatus.collectAsState()
-                LaunchedEffect(Unit) { runCatching { viewModel.repository.fetchConsumableStatus() } }
                 DockSheetContent(
                     status = status,
-                    dustBagEmpties = consumables?.dustCollections,
                     busy = busy,
                     dockSettings = dockSettings,
                     dockCapabilities = dockCapabilities,
@@ -522,6 +520,21 @@ private fun VacuumDetailContent(
                         sessionRoomIds = emptyList()
                         viewModel.run("Returning to dock") { it.dock() }
                     },
+                )
+            }
+
+            DetailPanel.Status -> {
+                LaunchedEffect(Unit) { runCatching { viewModel.repository.fetchConsumableStatus() } }
+                StatusContent(
+                    status = status,
+                    consumables = consumables,
+                    busy = busy,
+                    onResolved = { viewModel.run("Marked as fixed") { it.resolveDockError() } },
+                    onMaintenance = { panel = null; viewModel.openMaintenance = true; onSettings() },
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                 )
             }
 
@@ -798,6 +811,15 @@ private fun VacuumDetailContent(
                 actions = {
                     IconButton(onClick = { viewModel.requestedRemoteTab = RemoteTab.DRIVE; onCamera() }) {
                         Icon(Icons.Default.Videocam, contentDescription = "Remote view")
+                    }
+                    IconButton(onClick = { panel = DetailPanel.Status }) {
+                        val attention = attentionCount(status, consumables)
+                        BadgedBox(badge = { if (attention > 0) Badge() }) {
+                            Icon(
+                                Icons.Default.MonitorHeart,
+                                contentDescription = if (attention > 0) "Status, needs attention" else "Status",
+                            )
+                        }
                     }
                     IconButton(onClick = { panel = DetailPanel.More }) {
                         Icon(Icons.Default.GridView, contentDescription = "More actions")
@@ -1969,7 +1991,6 @@ private fun CountSelector(selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun DockSheetContent(
     status: VacuumStatus,
-    dustBagEmpties: Long?,
     busy: Boolean,
     dockSettings: DockSettings,
     dockCapabilities: DockCapabilities,
@@ -1993,7 +2014,7 @@ private fun DockSheetContent(
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 340.dp)) {
             when (selectedTab) {
-                0 -> DockControlTab(status, dustBagEmpties, busy, onEmptyDustbin, onWashMop, onDryMop, onStopDry, onReturnToDock)
+                0 -> DockControlTab(status, busy, onEmptyDustbin, onWashMop, onDryMop, onStopDry, onReturnToDock)
                 1 -> DockSettingsTab(
                     dockSettings, dockCapabilities, status.dockType, status.dockStatus, busy,
                     onWashModeChange, onWashFrequencyChange, onAutoEmptyModeChange,
@@ -2006,7 +2027,6 @@ private fun DockSheetContent(
 @Composable
 private fun DockControlTab(
     status: VacuumStatus,
-    dustBagEmpties: Long?,
     busy: Boolean,
     onEmptyDustbin: () -> Unit,
     onWashMop: () -> Unit,
@@ -2035,40 +2055,6 @@ private fun DockControlTab(
             Text(if (docked) "On the dock" else "Return to dock", fontWeight = FontWeight.SemiBold)
         }
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            val problems = status.dockProblems()
-            val unknown = status.dockErrorStatus == null && status.dockStatus == null
-            val bagProblem = problems.firstOrNull { it in DockErrorCodes.DUST_CODES }
-            @Composable
-            fun itemRow(label: String, problem: String?, fine: String = "OK") = DockStatusRow(
-                label = label,
-                value = if (unknown) "Unknown" else problem ?: fine,
-                color = when {
-                    unknown -> MaterialTheme.colorScheme.onSurfaceVariant
-                    problem != null -> MaterialTheme.colorScheme.error
-                    else -> AppColors.Good
-                },
-            )
-            itemRow("Clean water tank", "Empty, refill it".takeIf { DockErrorCodes.WATER_EMPTY in problems })
-            itemRow(
-                "Dirty water tank",
-                when {
-                    DockErrorCodes.DIRTY_TANK_LATCH_OPEN in problems -> "Latch open"
-                    DockErrorCodes.DIRTY_TANK_FULL in problems -> "Full, empty it"
-                    else -> null
-                },
-            )
-            itemRow(
-                "Dust bag",
-                when (bagProblem) {
-                    null -> null
-                    DockErrorCodes.NO_DUSTBIN -> "Missing"
-                    DockErrorCodes.DUCT_BLOCKAGE -> "Full or duct blocked"
-                    DockErrorCodes.DUST_BAG_PROBLEM -> "Check the bag"
-                    else -> "Can't empty"
-                },
-                // Counted, not measured: see ConsumableStatus.DUST_BAG_LIFETIME_RUNS.
-                fine = dustBagEmpties?.let { "OK, about ${(it * 100 / ConsumableStatus.DUST_BAG_LIFETIME_RUNS).coerceAtMost(100)}% full" } ?: "OK",
-            )
             if (drying) {
                 DockStatusRow(
                     label = "Mop dryer",

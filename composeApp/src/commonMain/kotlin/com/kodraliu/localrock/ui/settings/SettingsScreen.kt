@@ -247,6 +247,7 @@ private fun NotificationSettings() {
     val errors by settings.notifyErrors.collectAsState()
     val finished by settings.notifyFinished.collectAsState()
     val dock by settings.notifyDock.collectAsState()
+    val care by settings.notifyCare.collectAsState()
     val background by settings.notifyBackground.collectAsState()
     val progress by settings.notifyProgress.collectAsState()
     val requestPermission = rememberNotificationPermissionRequest { granted ->
@@ -272,6 +273,12 @@ private fun NotificationSettings() {
         description = "Clean water empty, dirty water full, dust bag missing, full or blocked.",
         checked = dock,
         onCheckedChange = settings::setNotifyDock,
+    )
+    SwitchRow(
+        title = "Maintenance reminders",
+        description = "Brushes, filter and dust bag to replace; sensors and cleaning tray to clean.",
+        checked = care,
+        onCheckedChange = settings::setNotifyCare,
     )
     if (backgroundAlertsSupported) {
         SwitchRow(

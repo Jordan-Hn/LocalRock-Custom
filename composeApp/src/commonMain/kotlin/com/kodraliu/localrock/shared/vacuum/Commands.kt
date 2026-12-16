@@ -263,6 +263,12 @@ suspend fun VacuumSession.setDndTimer(startHour: Int, startMinute: Int, endHour:
         "end_hour" to JsonPrimitive(endHour),
         "end_minute" to JsonPrimitive(endMinute),
     ))))
+suspend fun VacuumSession.setDndTimerActions(actions: Map<String, Int>): V1Response =
+    sendCommandRaw("set_dnd_timer_actions", JsonObject(actions.mapValues { JsonPrimitive(it.value) }))
+
+suspend fun VacuumSession.resolveError(code: Int): V1Response =
+    sendCommandRaw("resolve_error", JsonObject(mapOf("error_code" to JsonPrimitive(code))))
+
 suspend fun VacuumSession.closeDndTimer(): V1Response = sendCommand("close_dnd_timer")
 
 

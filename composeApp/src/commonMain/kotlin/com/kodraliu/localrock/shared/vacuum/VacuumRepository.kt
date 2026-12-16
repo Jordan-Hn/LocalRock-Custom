@@ -530,6 +530,15 @@ class VacuumRepository(
         return if (events.isEmpty()) null else CleanTimeline.build(events)
     }
 
+    /**
+     * The official app's "Resolved": a dock error stays up until it is answered, even after the cause is gone. The
+     * robot raises it again if it isn't.
+     */
+    suspend fun resolveDockError() {
+        val code = _status.value.dockErrorStatus?.takeIf { it != DockErrorCodes.OK } ?: return
+        session.resolveError(code).requireOk("resolve_error")
+    }
+
     suspend fun resetConsumable(field: String) {
         session.resetConsumable(field).requireOk("reset_consumable")
         fetchConsumableStatus()
@@ -1277,7 +1286,19 @@ class VacuumRepository(
             startMinute = obj["start_minute"]?.jsonPrimitive?.intOrNull ?: 0,
             endHour = obj["end_hour"]?.jsonPrimitive?.intOrNull ?: 8,
             endMinute = obj["end_minute"]?.jsonPrimitive?.intOrNull ?: 0,
+            actions = (obj["actions"] as? JsonObject)
+                ?.mapNotNull { (name, value) -> value.jsonPrimitive.intOrNull?.let { name to it } }?.toMap()
+                ?: emptyMap(),
         )
+    }
+
+    /** Changes one thing quiet hours hold back. The robot takes any object unchecked, so the whole set goes out and is read back. */
+    suspend fun setDndAction(action: DndAction, on: Boolean) {
+        fetchDndSettings()
+        val actions = _dndSettings.value?.actions.orEmpty()
+        if (action.key !in actions) throw IllegalStateException("This robot doesn't have that option")
+        session.setDndTimerActions(actions + (action.key to if (on) 1 else 0)).requireOk("set_dnd_timer_actions")
+        fetchDndSettings()
     }
 
     suspend fun setDnd(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) {
@@ -1714,6 +1735,7 @@ internal fun VacuumStatus.merge(fresh: VacuumStatus): VacuumStatus = fresh.copy(
     switchMapMode = fresh.switchMapMode ?: switchMapMode,
     inCleaning = fresh.inCleaning ?: inCleaning,
     cleanPercent = fresh.cleanPercent ?: cleanPercent,
+    commonStatus = fresh.commonStatus ?: commonStatus,
 )
 
 

@@ -1,7 +1,7 @@
 package com.kodraliu.localrock.ui.vacuum
 
 /** The sheet (and, on wide windows, side pane) currently shown on the robot detail screen. */
-internal enum class DetailPanel { More, Routines, Rooms, Order, Dock, CleaningMode, Maps }
+internal enum class DetailPanel { More, Routines, Rooms, Order, Dock, Status, CleaningMode, Maps }
 
 internal fun DetailPanel.title(): String = when (this) {
     DetailPanel.More -> "More actions"
@@ -9,6 +9,7 @@ internal fun DetailPanel.title(): String = when (this) {
     DetailPanel.Rooms -> "Rooms"
     DetailPanel.Order -> "Clean order"
     DetailPanel.Dock -> "Dock & care"
+    DetailPanel.Status -> "Status"
     DetailPanel.CleaningMode -> "Cleaning mode"
     DetailPanel.Maps -> "Maps"
 }

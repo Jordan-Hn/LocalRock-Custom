@@ -20,6 +20,7 @@ import com.kodraliu.localrock.shared.mqtt.deriveMqttCreds
 import com.kodraliu.localrock.shared.mqtt.mqttTopicsFor
 import com.kodraliu.localrock.shared.messages.MessageCenter
 import com.kodraliu.localrock.shared.messages.MessageSeverity
+import com.kodraliu.localrock.shared.notify.CareReminders
 import com.kodraliu.localrock.shared.notify.RobotEvent
 import com.kodraliu.localrock.shared.notify.RobotMonitor
 import com.kodraliu.localrock.shared.notify.RobotNotifier
@@ -117,6 +118,13 @@ class AppContainer(
         wantsRoom = ::progressWanted,
         rriotKey = { authRepository.userData.value?.rriot?.k ?: error("not logged in") },
         homeRoomName = { roomId -> deviceRepository.home.value?.rooms?.find { it.id == roomId }?.name },
+        careReminders = { device ->
+            if (!appSettings.notifyCare.value) null
+            else CareReminders(
+                lastStep = { appSettings.careStep(device.duid, it.field) },
+                saveStep = { part, step -> appSettings.setCareStep(device.duid, part.field, step) },
+            )
+        },
     )
 
     /** Whether the platform should keep the process alive to go on watching once the app is closed. */
@@ -189,7 +197,8 @@ class AppContainer(
         val wanted = when (event) {
             is RobotEvent.Error -> appSettings.notifyErrors.value
             is RobotEvent.CleanFinished -> appSettings.notifyFinished.value
-            is RobotEvent.DockAlert, is RobotEvent.DustBagReminder -> appSettings.notifyDock.value
+            is RobotEvent.DockAlert -> appSettings.notifyDock.value
+            is RobotEvent.CareReminder -> appSettings.notifyCare.value
         }
         if (!wanted) return
         val notification = event.toNotification(device.duid, device.name)

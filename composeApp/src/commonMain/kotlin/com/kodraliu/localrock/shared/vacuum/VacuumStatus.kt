@@ -38,6 +38,8 @@ data class VacuumStatus(
     @SerialName("in_cleaning") val inCleaning: Int? = null,
     /** How far through the current job the robot says it is, 0..100. */
     @SerialName("clean_percent") val cleanPercent: Int? = null,
+    /** Bit 1 is on while the dock adds detergent by itself (checked on the a226: 0 and 2 with the switch off and on). */
+    @SerialName("common_status") val commonStatus: Int? = null,
 ) {
     val multiLevelEnabled: Boolean? get() = labStatus?.let { it and LAB_STATUS_MULTI_LEVEL != 0 }
 
@@ -81,9 +83,12 @@ object DockErrorCodes {
     const val DIRTY_TANK_FULL = 39
     const val DIRTY_TANK_LATCH_OPEN = 44
     const val NO_DUSTBIN = 46
+    const val REFILL_ERROR = 48
+    const val DRAIN_ERROR = 49
     const val CLEANING_TANK_FULL_OR_BLOCKED = 53
+    const val DETERGENT_LOW = 97
 
-    /** Not a robot code: the bag's own status reports a problem while the one error slot holds another. */
+    /** Not a robot code: the bag's own status says it is not installed while the one error slot holds something else. */
     const val DUST_BAG_PROBLEM = -1
 
     /** Everything that stops the dustbin being emptied. */
@@ -93,9 +98,10 @@ object DockErrorCodes {
         OK -> ""
         FAN_ERROR -> "Dock dust fan error: check the dust bag and cover"
         DUCT_BLOCKAGE -> "Dust bag full or dock air duct blocked"
-        DUST_BAG_PROBLEM -> "Check the dock's dust bag"
+        DUST_BAG_PROBLEM -> "Dock dust bag not installed"
         WATER_EMPTY -> "Clean water tank empty"
-        DIRTY_TANK_FULL -> "Dirty water tank full"
+        DIRTY_TANK_FULL -> "Dirty water tank full or not installed"
+        DETERGENT_LOW -> "Detergent cartridge low"
         DIRTY_TANK_LATCH_OPEN -> "Dirty water tank latch open"
         NO_DUSTBIN -> "Dock dust bag missing"
         CLEANING_TANK_FULL_OR_BLOCKED -> "Dock cleaning tray full or blocked"
@@ -110,6 +116,12 @@ object DockErrorCodes {
  */
 private fun VacuumStatus.dockItemHasProblem(shift: Int): Boolean = dockStatus?.let { (it shr shift) and 3 } == 1
 
+/** Whether the dock has a detergent cartridge it reports on at all. */
+val VacuumStatus.hasDetergentCartridge: Boolean get() = dockStatus?.let { (it shr 10) and 3 != 0 } == true
+
+/** The "Auto cleaning fluid" switch. With it off an empty cartridge is no problem, and the official app says nothing. */
+val VacuumStatus.detergentInUse: Boolean get() = (commonStatus ?: 0) and 2 != 0
+
 /**
  * Everything wrong at the dock, as [DockErrorCodes]. dock_error_status holds one code at a time, so an
  * empty water tank hides a full dust bag; `dss` reports each item on its own and fills in the rest.
@@ -119,6 +131,7 @@ fun VacuumStatus.dockProblems(): Set<Int> = buildSet {
     if (dockItemHasProblem(2)) add(DockErrorCodes.WATER_EMPTY)
     if (dockItemHasProblem(4) && DockErrorCodes.DIRTY_TANK_LATCH_OPEN !in this) add(DockErrorCodes.DIRTY_TANK_FULL)
     if (dockItemHasProblem(6) && none { it in DockErrorCodes.DUST_CODES }) add(DockErrorCodes.DUST_BAG_PROBLEM)
+    if (dockItemHasProblem(10) && detergentInUse) add(DockErrorCodes.DETERGENT_LOW)
 }
 
 /** True when the robot sits on its dock and is not in the middle of a clean. */
@@ -274,6 +287,7 @@ object VacuumErrorCodes {
         60 -> "Omnidirectional wheel jammed"
         61 -> "Check whether the LiDAR sensor can lift and lower freely"
         62 -> "Check the water filter of the cleaning sink"
+        74 -> "Upper surface sensor dirty"
         76 -> "Roller mop not installed"
         77 -> "Dirty water channel not installed"
         78 -> "On-board dirty water tank not installed"

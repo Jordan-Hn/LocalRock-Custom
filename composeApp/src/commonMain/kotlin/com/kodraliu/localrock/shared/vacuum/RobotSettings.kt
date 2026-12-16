@@ -84,7 +84,18 @@ data class DndSettings(
     val startMinute: Int = 0,
     val endHour: Int = 8,
     val endMinute: Int = 0,
+    /** By [DndAction.key], 1 for on; empty on a robot without them. */
+    val actions: Map<String, Int> = emptyMap(),
 )
+
+/** What quiet hours hold back. They never stop a clean from starting. */
+enum class DndAction(val key: String, val title: String) {
+    RESUME("resume", "Don't resume cleaning after recharging"),
+    VOICE("vol", "Quieter voice"),
+    LIGHTS("led", "Dim the lights"),
+    DUST("dust", "Don't empty the dustbin"),
+    DRY("dry", "Don't dry the mop"),
+}
 
 /**
  * The body for `app_set_dryer_setting`: the answer the robot gave with only `status`, and `on.dry_time`

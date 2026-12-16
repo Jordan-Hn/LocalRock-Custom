@@ -1,5 +1,6 @@
 package com.kodraliu.localrock.shared.notify
 
+import com.kodraliu.localrock.shared.vacuum.CarePart
 import com.kodraliu.localrock.shared.vacuum.ConsumableStatus
 import com.kodraliu.localrock.shared.vacuum.DockErrorCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumErrorCodes
@@ -18,8 +19,8 @@ sealed interface RobotEvent {
     /** The dock needs attention: water empty, dirty tank full, and so on. */
     data class DockAlert(val code: Int) : RobotEvent
 
-    /** The dock has emptied into the same bag about as often as a bag lasts. A count, not a measurement. */
-    data class DustBagReminder(val empties: Long) : RobotEvent
+    /** Parts due, or nearly due, for a clean or a replacement, with how much each has been used. */
+    data class CareReminder(val parts: Map<CarePart, Long>) : RobotEvent
 }
 
 /**
@@ -101,17 +102,34 @@ data class RobotNotification(
     val body: String,
     /** True for something that needs a person, false for good news. */
     val alert: Boolean,
+    /** Maintenance, which is shown beside an alert rather than in its place. */
+    val care: Boolean = false,
 )
+
+/**
+ * Decides when a part is worth a reminder: once at each [CarePart.reminderStep]. The steps already announced are
+ * kept on the phone, so a part that was overdue before watching started is announced too, and only once.
+ */
+class CareReminders(private val lastStep: (CarePart) -> Int, private val saveStep: (CarePart, Int) -> Unit) {
+    fun check(status: ConsumableStatus): RobotEvent.CareReminder? {
+        val news = mutableMapOf<CarePart, Long>()
+        for (part in CarePart.entries) {
+            val used = part.used(status) ?: continue
+            val step = part.reminderStep(used)
+            val last = lastStep(part)
+            if (step > last) news[part] = used
+            if (step != last) saveStep(part, step)
+        }
+        return if (news.isEmpty()) null else RobotEvent.CareReminder(news)
+    }
+}
 
 fun RobotEvent.toNotification(duid: String, deviceName: String): RobotNotification = when (this) {
     is RobotEvent.Error -> RobotNotification(duid, deviceName, VacuumErrorCodes.describe(code), alert = true)
     is RobotEvent.DockAlert -> RobotNotification(duid, deviceName, DockErrorCodes.describe(code), alert = true)
     is RobotEvent.CleanFinished -> RobotNotification(duid, deviceName, finishedText(areaMm2, seconds), alert = false)
-    is RobotEvent.DustBagReminder -> RobotNotification(
-        duid, deviceName,
-        (if (empties < ConsumableStatus.DUST_BAG_LIFETIME_RUNS) "Dust bag probably nearly full" else "Dust bag probably full") +
-            ": emptied into $empties times",
-        alert = true,
+    is RobotEvent.CareReminder -> RobotNotification(
+        duid, deviceName, parts.entries.joinToString(". ") { (part, used) -> part.reminderText(used) }, alert = true, care = true,
     )
 }
 

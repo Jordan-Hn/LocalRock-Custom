@@ -1,9 +1,13 @@
 package com.kodraliu.localrock.shared.notify
 
+import com.kodraliu.localrock.shared.vacuum.CarePart
 import com.kodraliu.localrock.shared.vacuum.ConsumableStatus
 import com.kodraliu.localrock.shared.vacuum.DockErrorCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumStateCodes
 import com.kodraliu.localrock.shared.vacuum.VacuumStatus
+import com.kodraliu.localrock.shared.vacuum.dockProblems
+import com.kodraliu.localrock.shared.vacuum.partsDue
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -72,10 +76,40 @@ class RobotEventsTest {
     }
 
     @Test
-    fun the_dust_bag_reminder_comes_near_the_end_at_the_end_and_every_ten_after() {
-        val due = (1L..115L).filter { ConsumableStatus.dustBagReminderDue(it - 1, it) }
-        assertEquals(listOf(81L, 90L, 100L, 110L), due)
-        assertEquals(false, ConsumableStatus.dustBagReminderDue(95, 0))
+    fun a_low_detergent_cartridge_counts_only_while_the_dock_uses_it() {
+        // The a226 with no detergent in: dss bits 10 and 11 read 1 whether or not the switch is on.
+        assertEquals(emptySet(), docked.copy(dockStatus = 1192, commonStatus = 0).dockProblems())
+        assertEquals(setOf(DockErrorCodes.DETERGENT_LOW), docked.copy(dockStatus = 1192, commonStatus = 2).dockProblems())
+    }
+
+    private val steps = mutableMapOf<CarePart, Int>()
+    private val reminders = CareReminders(lastStep = { steps[it] ?: 0 }, saveStep = { part, step -> steps[part] = step })
+
+    @Test
+    fun parts_are_announced_once_at_each_step_even_when_already_overdue() {
+        // get_consumable from the a226 on 2026-12-16: only the sensors (44 of 30 hours) are due.
+        val now = ConsumableStatus.parse(Json.parseToJsonElement(
+            """[{"main_brush_work_time":116685,"side_brush_work_time":159672,"filter_work_time":116685,"filter_element_work_time":0,"sensor_dirty_time":159011,"strainer_work_times":74,"dust_collection_work_times":56}]""",
+        ))!!
+        assertEquals(listOf(CarePart.SENSORS), now.partsDue())
+        assertEquals("The sensors need a wipe", reminders.check(now)?.toNotification("d1", "S8")?.body)
+        assertEquals(null, reminders.check(now))
+        // Wiped and reset, then due again.
+        assertEquals(null, reminders.check(now.copy(sensorDirtyTime = 0)))
+        assertEquals(setOf(CarePart.SENSORS), reminders.check(now.copy(sensorDirtyTime = 30 * 3600))?.parts?.keys)
+    }
+
+    @Test
+    fun every_part_reminds_when_it_is_due_and_parts_to_buy_a_little_before() {
+        for (part in CarePart.entries) {
+            val stepsSeen = listOf(part.life * 89 / 100, part.life * 9 / 10, part.life - 1, part.life, part.life + part.life / 4 + 1).map(part::reminderStep)
+            assertEquals(if (part.replace) listOf(0, 1, 1, 2, 3) else listOf(0, 0, 0, 2, 3), stepsSeen, part.title)
+        }
+        val worn = ConsumableStatus(mainBrushWorkTime = 300 * 3600, filterWorkTime = 140 * 3600, cleaningBrushWorkTime = 300)
+        assertEquals(
+            "The main brush is due for replacement. Filter nearly due for replacement. The dock's maintenance brush is due for replacement",
+            reminders.check(worn)?.toNotification("d1", "S8")?.body,
+        )
     }
 
     @Test

@@ -24,6 +24,7 @@ private const val KEY_NOTIFY_ENABLED = "notify_enabled"
 private const val KEY_NOTIFY_ERRORS = "notify_errors"
 private const val KEY_NOTIFY_FINISHED = "notify_finished"
 private const val KEY_NOTIFY_DOCK = "notify_dock"
+private const val KEY_NOTIFY_CARE = "notify_care"
 private const val KEY_NOTIFY_BACKGROUND = "notify_background"
 private const val KEY_NOTIFY_PROGRESS = "notify_progress"
 private const val KEY_LAST_OPENED_DUID = "last_opened_duid"
@@ -159,6 +160,20 @@ class AppSettings(private val settings: Settings) {
         settings.putBoolean(KEY_NOTIFY_DOCK, value)
         _notifyDock.value = value
     }
+
+    /** Brushes, filter, sensors, cleaning tray and dust bag coming due. */
+    private val _notifyCare = MutableStateFlow(settings.getBoolean(KEY_NOTIFY_CARE, true))
+    val notifyCare: StateFlow<Boolean> = _notifyCare.asStateFlow()
+
+    fun setNotifyCare(value: Boolean) {
+        settings.putBoolean(KEY_NOTIFY_CARE, value)
+        _notifyCare.value = value
+    }
+
+    /** The last maintenance reminder given for a part, see CarePart.reminderStep. */
+    fun careStep(duid: String, part: String): Int = settings.getInt("care_${duid}_$part", 0)
+
+    fun setCareStep(duid: String, part: String, step: Int) = settings.putInt("care_${duid}_$part", step)
 
     /** Keep watching after the app is closed. Only does anything where the platform allows it. */
     private val _notifyBackground = MutableStateFlow(settings.getBoolean(KEY_NOTIFY_BACKGROUND, false))

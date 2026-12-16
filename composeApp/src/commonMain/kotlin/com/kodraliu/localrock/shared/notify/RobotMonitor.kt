@@ -41,6 +41,8 @@ class RobotMonitor(
     private val wantsRoom: () -> Boolean,
     private val rriotKey: () -> String,
     private val homeRoomName: (roomId: Long) -> String?,
+    /** Null while maintenance reminders are off. */
+    private val careReminders: (Device) -> CareReminders?,
     private val idlePollMs: Long = 30_000L,
     private val activePollMs: Long = 10_000L,
 ) {
@@ -96,26 +98,22 @@ class RobotMonitor(
                     }
                 }
                 var tick = 0
-                var empties: Long? = null
-                var countDue = true
+                var careDue = true
                 while (isActive) {
                     runCatching { session.ensureSubscribed() }
                     val fresh = quietly { session.getStatus() }
                     if (fresh != null) advance { it.merge(fresh) }
 
-                    // The dustbin is emptied at the end of a run, so that is when the count is worth asking
-                    // for; a failed request is tried again on the next poll.
+                    // The counters move with use, so after each run is when they are worth asking for; a failed
+                    // request is tried again on the next poll.
                     if (lock.withLock { detector.runInProgress }) {
-                        countDue = true
-                    } else if (fresh != null && countDue) {
-                        quietly { ConsumableStatus.parse(session.getConsumableStatus().result) }?.let { used ->
-                            countDue = false
-                            val now = used.dustCollections
-                            val before = empties
-                            if (now != null && before != null && ConsumableStatus.dustBagReminderDue(before, now)) {
-                                onEvent(device, RobotEvent.DustBagReminder(now))
+                        careDue = true
+                    } else if (fresh != null && careDue) {
+                        careReminders(device)?.let { reminders ->
+                            quietly { ConsumableStatus.parse(session.getConsumableStatus().result) }?.let { used ->
+                                careDue = false
+                                reminders.check(used)?.let { onEvent(device, it) }
                             }
-                            empties = now
                         }
                     }
 

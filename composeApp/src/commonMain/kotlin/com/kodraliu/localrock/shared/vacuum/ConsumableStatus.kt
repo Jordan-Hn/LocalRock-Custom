@@ -29,18 +29,8 @@ data class ConsumableStatus(
         const val CLEANING_BRUSH_LIFETIME_RUNS = 300L
         const val STRAINER_LIFETIME_RUNS = 150L
 
-        /** Roborock's figure for a bag. Nothing measures the bag, so its percentage is this count and no more. */
+        /** The official app's figure for a bag. Nothing measures the bag, so its percentage is this count and no more. */
         const val DUST_BAG_LIFETIME_RUNS = 90L
-
-        /** Whether going from [before] to [now] empties is worth a reminder: nearly full, full, then every 10. */
-        fun dustBagReminderDue(before: Long, now: Long): Boolean {
-            fun step(count: Long) = when {
-                count < DUST_BAG_LIFETIME_RUNS * 9 / 10 -> 0L
-                count < DUST_BAG_LIFETIME_RUNS -> 1L
-                else -> 2L + (count - DUST_BAG_LIFETIME_RUNS) / 10
-            }
-            return step(now) > step(before)
-        }
 
         private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
@@ -55,3 +45,43 @@ data class ConsumableStatus(
             ceil(100.0 * (1.0 - used.toDouble() / total)).toInt().coerceIn(0, 100)
     }
 }
+
+/**
+ * Everything the robot counts towards a clean or a replacement, with the lives the official app uses (its plugin's
+ * supplies list). [field] is the name get_consumable and reset_consumable share.
+ */
+enum class CarePart(val field: String, val title: String, val life: Long, val replace: Boolean, private val dueText: String) {
+    MAIN_BRUSH("main_brush_work_time", "Main brush", ConsumableStatus.MAIN_BRUSH_LIFETIME_S, true, "The main brush is due for replacement"),
+    SIDE_BRUSH("side_brush_work_time", "Side brush", ConsumableStatus.SIDE_BRUSH_LIFETIME_S, true, "The side brush is due for replacement"),
+    FILTER("filter_work_time", "Filter", ConsumableStatus.FILTER_LIFETIME_S, true, "The filter is due for replacement"),
+    SENSORS("sensor_dirty_time", "Sensors", ConsumableStatus.SENSOR_LIFETIME_S, false, "The sensors need a wipe"),
+    CLEANING_TRAY("strainer_work_times", "Cleaning tray", ConsumableStatus.STRAINER_LIFETIME_RUNS, false, "The dock's cleaning tray needs a rinse"),
+    MAINTENANCE_BRUSH("cleaning_brush_work_times", "Maintenance brush", ConsumableStatus.CLEANING_BRUSH_LIFETIME_RUNS, true, "The dock's maintenance brush is due for replacement"),
+    DUST_BAG("dust_collection_work_times", "Dust bag", ConsumableStatus.DUST_BAG_LIFETIME_RUNS, true, "The dust bag is probably full");
+
+    /** Use since the last reset, or null when the robot doesn't count this part. */
+    fun used(status: ConsumableStatus): Long? = when (this) {
+        MAIN_BRUSH -> status.mainBrushWorkTime
+        SIDE_BRUSH -> status.sideBrushWorkTime
+        FILTER -> status.filterWorkTime
+        SENSORS -> status.sensorDirtyTime
+        CLEANING_TRAY -> status.strainerWorkTime
+        MAINTENANCE_BRUSH -> status.cleaningBrushWorkTime
+        DUST_BAG -> status.dustCollections
+    }
+
+    /**
+     * How far along the reminders [used] is: 0 for none, 1 for nearly due (only for parts that have to be bought),
+     * 2 for due, and one more for every further quarter of its life it goes unattended.
+     */
+    fun reminderStep(used: Long): Int = when {
+        used >= life -> 2 + ((used - life) / (life / 4)).toInt()
+        replace && used * 10 >= life * 9 -> 1
+        else -> 0
+    }
+
+    fun reminderText(used: Long): String = if (used >= life) dueText else "$title nearly due for replacement"
+}
+
+/** The parts at or past the end of their life, which is when the official app's home page speaks up. */
+fun ConsumableStatus.partsDue(): List<CarePart> = CarePart.entries.filter { part -> (part.used(this) ?: 0L) >= part.life }
