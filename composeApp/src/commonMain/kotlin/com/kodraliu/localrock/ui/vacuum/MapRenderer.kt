@@ -133,22 +133,143 @@ internal fun ParsedMap.restrictionsKey(): List<Any?> = listOf(
     width, height, pixelOffsetLeft, pixelOffsetTop, carpetAreas, thresholds, noMopZones, noGoZones, virtualWalls,
 )
 
+/** What stands up in the 3D view, each as a (side, top) pair: the side is stacked at rising heights and capped with the top. */
+class StandingLayers(
+    val walls: Pair<ImageBitmap, ImageBitmap>,
+    /** Furniture and the like; null when the map can't tell it from walls. */
+    val objects: Pair<ImageBitmap, ImageBitmap>?,
+)
+
 /**
- * The map's wall cells alone, on a transparent bitmap at [scale] times the grid, as (side, top). The
- * 3D view stacks the side layer at rising heights and caps it with the lighter top, which extrudes
- * every wall — interior ones included — through whatever rotation the view is at, with no per-wall
- * geometry to rebuild.
+ * The layers the 3D view stands up, on transparent bitmaps at [scale] times the grid, so they go through whatever
+ * rotation the view is at with no geometry to rebuild. The laser marks everything it hits as wall, sofas included, so
+ * where the robot sent room outlines the walls are drawn from those, and what it hit away from them is an object.
  */
 @Composable
-fun rememberWallBitmaps(map: ParsedMap, scale: Int, enabled: Boolean): Pair<ImageBitmap, ImageBitmap>? {
+fun rememberStandingLayers(map: ParsedMap, scale: Int, enabled: Boolean): StandingLayers? {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    // Only the 3D view draws the walls, so the flat map does not pay for two more full-size bitmaps.
+    // Only the 3D view draws these, so the flat map does not pay for full-size bitmaps.
     if (!enabled) return null
     val floorKey = remember(map) { map.floorKey() }
     return remember(floorKey, dark, scale) {
         val wall = (if (dark) DarkPalette else LightPalette).wall
-        renderWalls(map, lerp(wall, Color.White, 0.10f), scale) to renderWalls(map, lerp(wall, Color.White, 0.30f), scale)
+        val side = lerp(wall, if (dark) Color.White else Color.Black, 0.06f)
+        val top = lerp(wall, Color.White, if (dark) 0.28f else 0.5f)
+        val shapes = map.floorPlanShapes()
+        if (shapes.isEmpty()) {
+            val all = { i: Int -> (map.grid[i].toInt() and 0xff) == 127 && map.erasedCells?.get(i) != true }
+            StandingLayers(renderCells(map, side, scale, all) to renderCells(map, top, scale, all), null)
+        } else {
+            val found = objectCells(map, shapes)
+            val body = lerp(wall, if (dark) Color.Black else Color.White, 0.1f)
+            val lid = lerp(wall, Color.White, if (dark) 0.16f else 0.45f)
+            StandingLayers(
+                renderOutlineWalls(map, shapes, side, scale) to renderOutlineWalls(map, shapes, top, scale),
+                renderCells(map, body, scale) { found[it] } to renderCells(map, lid, scale) { found[it] },
+            )
+        }
     }
+}
+
+/** How far from a room's outline, in cells, the laser's marks still belong to that wall: about 25 cm. */
+private const val WALL_REACH_CELLS = 5
+
+/** Fewer marks than this together are stray hits and not an object. */
+private const val MIN_OBJECT_CELLS = 5
+
+/** The wall cells that stand inside a room and away from its outline. Internal for its test. */
+internal fun objectCells(map: ParsedMap, shapes: List<FloorPlanShape>): BooleanArray {
+    val w = map.width
+    val h = map.height
+    val nearWall = BooleanArray(w * h)
+    // Doorways are part of the outline too: what the laser marks in one is the door or its frame.
+    for (run in shapes.flatMap { it.outer + it.inner + it.door }) {
+        val x0 = (minOf(run.from.x, run.to.x).toInt() - WALL_REACH_CELLS).coerceIn(0, w)
+        val x1 = (maxOf(run.from.x, run.to.x).toInt() + WALL_REACH_CELLS).coerceIn(0, w)
+        val y0 = (minOf(run.from.y, run.to.y).toInt() - WALL_REACH_CELLS).coerceIn(0, h)
+        val y1 = (maxOf(run.from.y, run.to.y).toInt() + WALL_REACH_CELLS).coerceIn(0, h)
+        for (drawY in y0 until y1) for (x in x0 until x1) nearWall[(h - 1 - drawY) * w + x] = true
+    }
+    val outlined = shapes.mapTo(HashSet()) { it.segment }
+    val marked = BooleanArray(w * h) { i ->
+        (map.grid[i].toInt() and 0xff) == 127 && !nearWall[i] && map.erasedCells?.get(i) != true && insideRoom(shapes, i % w + 0.5f, h - 0.5f - i / w)
+    }
+    if (outlined.isEmpty()) return marked
+    val seen = BooleanArray(w * h)
+    for (start in marked.indices) {
+        if (!marked[start] || seen[start]) continue
+        val group = ArrayList<Int>().apply { add(start) }
+        seen[start] = true
+        var next = 0
+        while (next < group.size) {
+            val i = group[next++]
+            for (dy in -1..1) for (dx in -1..1) {
+                val x = i % w + dx
+                val y = i / w + dy
+                if (x !in 0 until w || y !in 0 until h) continue
+                val j = y * w + x
+                if (marked[j] && !seen[j]) { seen[j] = true; group += j }
+            }
+        }
+        if (group.size < MIN_OBJECT_CELLS) group.forEach { marked[it] = false }
+    }
+    return marked
+}
+
+private fun insideRoom(shapes: List<FloorPlanShape>, x: Float, y: Float): Boolean = shapes.any { shape ->
+    var inside = false
+    var j = shape.fill.lastIndex
+    for (i in shape.fill.indices) {
+        val a = shape.fill[i]
+        val b = shape.fill[j]
+        if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside
+        j = i
+    }
+    inside
+}
+
+/** The rooms' walls, with the doorways left open. */
+private fun renderOutlineWalls(map: ParsedMap, shapes: List<FloorPlanShape>, color: Color, scale: Int): ImageBitmap {
+    val bitmap = ImageBitmap(map.width * scale, map.height * scale)
+    val canvas = Canvas(bitmap)
+    canvas.scale(scale.toFloat(), scale.toFloat())
+    fun draw(runs: List<FloorPlanRun>, width: Float) {
+        val path = Path()
+        for (r in runs) {
+            path.moveTo(r.from.x, r.from.y)
+            path.lineTo(r.to.x, r.to.y)
+        }
+        canvas.drawPath(path, Paint().apply {
+            this.color = color
+            style = PaintingStyle.Stroke
+            strokeWidth = width
+            // Square ends close the corners and stop flush with the doorways.
+            strokeCap = StrokeCap.Square
+            strokeJoin = StrokeJoin.Miter
+        })
+    }
+    draw(shapes.flatMap { it.inner }, INNER_WALL_CELLS)
+    draw(shapes.flatMap { it.outer }, OUTER_WALL_CELLS)
+    return bitmap
+}
+
+private const val OUTER_WALL_CELLS = 2.4f
+private const val INNER_WALL_CELLS = 1.8f
+
+private inline fun renderCells(map: ParsedMap, color: Color, scale: Int, included: (Int) -> Boolean): ImageBitmap {
+    val bitmap = ImageBitmap(map.width * scale, map.height * scale)
+    val canvas = Canvas(bitmap)
+    canvas.scale(scale.toFloat(), scale.toFloat())
+    val paint = Paint().apply { this.color = color }
+    for (y in 0 until map.height) {
+        val rowOff = y * map.width
+        // Same Y flip as renderMap, so each cell lands on its own place in the floor bitmap.
+        val drawY = (map.height - 1 - y).toFloat()
+        for (x in 0 until map.width) {
+            if (included(rowOff + x)) canvas.drawRect(Rect(x.toFloat(), drawY, x + 1f, drawY + 1f), paint)
+        }
+    }
+    return bitmap
 }
 
 /**
@@ -221,23 +342,6 @@ private fun renderSelection(map: ParsedMap, selected: Set<Int>, palette: MapPale
         for (x in 0 until map.width) {
             val room = map.roomIdAtCell(rowOff + x) ?: continue
             if (room !in selected || room in zoned) continue
-            canvas.drawRect(Rect(x.toFloat(), drawY, x + 1f, drawY + 1f), paint)
-        }
-    }
-    return bitmap
-}
-
-private fun renderWalls(map: ParsedMap, color: Color, scale: Int): ImageBitmap {
-    val bitmap = ImageBitmap(map.width * scale, map.height * scale)
-    val canvas = Canvas(bitmap)
-    canvas.scale(scale.toFloat(), scale.toFloat())
-    val paint = Paint().apply { this.color = color }
-    for (y in 0 until map.height) {
-        val rowOff = y * map.width
-        // Same Y flip as renderMap, so a wall lands exactly on the wall cell in the floor bitmap.
-        val drawY = (map.height - 1 - y).toFloat()
-        for (x in 0 until map.width) {
-            if ((map.grid[rowOff + x].toInt() and 0xff) != 127 || map.erasedCells?.get(rowOff + x) == true) continue
             canvas.drawRect(Rect(x.toFloat(), drawY, x + 1f, drawY + 1f), paint)
         }
     }

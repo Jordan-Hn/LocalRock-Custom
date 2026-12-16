@@ -63,6 +63,17 @@ import com.kodraliu.localrock.shared.onboarding.vacuumPairingSupported
 import com.kodraliu.localrock.shared.vacuum.VacuumStateCodes
 import com.kodraliu.localrock.shared.vacuum.productDisplayName
 import com.kodraliu.localrock.ui.AppColors
+import com.kodraliu.localrock.ui.LocalDarkTheme
+import com.kodraliu.localrock.resources.Res
+import com.kodraliu.localrock.resources.robot_dark
+import com.kodraliu.localrock.resources.robot_light
+import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import com.kodraliu.localrock.ui.icons.RobotVacuum
 
 /**
@@ -360,8 +371,8 @@ private fun HomeDeviceCard(
                 Text(model, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                RobotPortrait(dimmed = !online || notPaired, modifier = Modifier.size(124.dp))
+            Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+                RobotPortrait(dimmed = !online || notPaired, modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth())
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -433,43 +444,13 @@ private fun RoutineTile(name: String, add: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * The robot seen from above, drawn rather than shipped as a picture: a pale shell with a shading
- * gradient, the laser turret toward the front, the bumper seam and a status light.
- */
+/** The robot on the home card: white on the light theme, black on the dark one, and faded while it can't be reached. */
 @Composable
 internal fun RobotPortrait(dimmed: Boolean, modifier: Modifier = Modifier) {
-    val shellTop = Color(0xFFFFFFFF)
-    val shellEdge = Color(0xFFD5DAE1)
-    val ink = Color(0xFF8A94A3)
-    val light = if (dimmed) Color(0xFFB0B7C1) else AppColors.Brand
-    Canvas(modifier) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension / 2f * 0.92f
-        // Soft floor shadow, then the shell.
-        drawCircle(Color.Black.copy(alpha = 0.10f), radius = r * 1.02f, center = c + Offset(0f, r * 0.06f))
-        drawCircle(
-            Brush.radialGradient(listOf(shellTop, shellEdge), center = c - Offset(r * 0.25f, r * 0.3f), radius = r * 1.4f),
-            radius = r,
-            center = c,
-        )
-        // Bumper seam across the front third.
-        drawArc(
-            color = ink.copy(alpha = 0.45f),
-            startAngle = 200f,
-            sweepAngle = 140f,
-            useCenter = false,
-            topLeft = c - Offset(r * 0.86f, r * 0.86f),
-            size = Size(r * 1.72f, r * 1.72f),
-            style = Stroke(width = r * 0.025f),
-        )
-        // Laser turret.
-        val turret = c - Offset(0f, r * 0.38f)
-        drawCircle(Color(0xFFEEF1F5), radius = r * 0.24f, center = turret)
-        drawCircle(ink.copy(alpha = 0.55f), radius = r * 0.24f, center = turret, style = Stroke(width = r * 0.025f))
-        drawCircle(ink.copy(alpha = 0.25f), radius = r * 0.13f, center = turret)
-        // Status light and the lid's button.
-        drawCircle(light, radius = r * 0.045f, center = c + Offset(0f, r * 0.08f))
-        drawCircle(ink.copy(alpha = 0.35f), radius = r * 0.09f, center = c + Offset(0f, r * 0.42f), style = Stroke(width = r * 0.02f))
-    }
+    Image(
+        painterResource(if (LocalDarkTheme.current) Res.drawable.robot_dark else Res.drawable.robot_light),
+        contentDescription = null,
+        modifier = modifier.aspectRatio(800f / 485f).alpha(if (dimmed) 0.45f else 1f),
+        colorFilter = if (dimmed) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
+    )
 }

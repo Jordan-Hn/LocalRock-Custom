@@ -1114,6 +1114,7 @@ private fun SessionRoomsBadge(roomNames: List<String>, modifier: Modifier = Modi
 
 // Stylised, not to scale: tall enough that walls read as walls instead of thin borders.
 private const val WALL_HEIGHT_CELLS = 7f
+private const val OBJECT_HEIGHT_CELLS = 1.6f
 private const val MIN_ZOOM = 0.4f
 private const val MAX_ZOOM = 8f
 // Degrees of tilt per screen pixel two fingers are dragged vertically; a full-screen drag is about 70°.
@@ -1162,7 +1163,7 @@ internal fun VacuumMapImage(
     val scale = remember(map) { supersampleFor(map) }
     val (bitmap, overlayBitmap) = rememberMapLayers(map, scale)
     val darkMap = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val walls = rememberWallBitmaps(map, scale, enabled = is3D)
+    val standing = rememberStandingLayers(map, scale, enabled = is3D)
     val selectionBitmap = rememberSelectionBitmap(map, selectedRoomIds, scale)
     val floorShapes = remember(map.floorKey()) { map.floorPlanShapes() }
     val wallHeight = WALL_HEIGHT_CELLS * scale
@@ -1234,7 +1235,7 @@ internal fun VacuumMapImage(
             width, if (is3D) height else (height - toolBarSpace).coerceAtLeast(height / 2),
             bounds.width * bitmap.width, bounds.height * bitmap.height,
             currentYaw, squash = 1f, freeTurning = is3D,
-        ) * (if (is3D) 1.1f else 0.9f) // the flat plan keeps a margin so no room touches the edge
+        ) * (if (is3D) 0.97f else 0.9f) // the flat plan keeps a margin so no room touches the edge
         return framedView(
             canvasW = width,
             canvasH = height,
@@ -1319,14 +1320,17 @@ internal fun VacuumMapImage(
             drawMapLayer(overlayBitmap, view, 0f, quality)
             val robotNow = glidePoint(glideFrom, glideTo, glide.value)
             drawRouteAndMarkers(if (robotNow != null && robotNow != map.robotMm) map.copy(robotMm = robotNow) else map, view, scale, darkMap, faintRoute)
-            if (is3D && walls != null) {
-                val (wallSide, wallTop) = walls
-                // Walls rise by stacking the wall layer at climbing heights, then capping it with the
-                // lighter top. Each layer goes through the same transform as the floor, so the
-                // extrusion lines up at every heading.
-                val steps = (wallHeight * view.k * view.lift / 1.5f).toInt().coerceIn(2, 30)
-                for (i in 1..steps) drawMapLayer(wallSide, view, wallHeight * i / steps, quality)
-                drawMapLayer(wallTop, view, wallHeight, quality)
+            if (is3D && standing != null) {
+                // Things rise by stacking their side layer at climbing heights, then capping it with the lighter
+                // top. Each layer goes through the same transform as the floor, so the extrusion lines up at
+                // every heading. Furniture is low, so it never reads as a wall.
+                fun raise(layers: Pair<ImageBitmap, ImageBitmap>, height: Float) {
+                    val steps = (height * view.k * view.lift / 1.5f).toInt().coerceIn(2, 30)
+                    for (i in 1..steps) drawMapLayer(layers.first, view, height * i / steps, quality)
+                    drawMapLayer(layers.second, view, height, quality)
+                }
+                standing.objects?.let { raise(it, OBJECT_HEIGHT_CELLS * scale) }
+                raise(standing.walls, wallHeight)
             }
 
             // Under the labels, so a name is never hidden by a badge. A tap still opens the obstacle first.

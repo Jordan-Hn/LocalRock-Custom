@@ -1,5 +1,6 @@
 package com.kodraliu.localrock.ui.vacuum
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.kodraliu.localrock.shared.vacuum.map.ParsedMap
 import kotlin.test.Test
@@ -54,5 +55,25 @@ class MapRendererTest {
         assertEquals(2, supersampleFor(mapOf(1000, 10)))
         assertEquals(1, supersampleFor(mapOf(2400, 4)))
         assertEquals(1, supersampleFor(mapOf(5000, 2)))
+    }
+
+    @Test
+    fun furniture_is_told_from_walls_by_its_distance_to_the_room_outline() {
+        // A 40 x 40 room with its walls marked, a sofa in the middle and one stray mark.
+        val w = 50
+        val grid = ByteArray(w * w)
+        fun mark(x: Int, y: Int) { grid[y * w + x] = 127 }
+        for (i in 5..45) { mark(i, 5); mark(i, 45); mark(5, i); mark(45, i) }
+        for (x in 20..26) for (y in 20..22) mark(x, y)
+        mark(35, 35)
+        // Outside the room, as when the laser sees through a window.
+        mark(48, 48)
+        val corners = listOf(Offset(5f, 5f), Offset(45f, 5f), Offset(45f, 45f), Offset(5f, 45f))
+        val walls = corners.indices.map { FloorPlanRun(corners[it], corners[(it + 1) % 4]) }
+        val map = ParsedMap(width = w, height = w, grid = grid, rooms = emptyList(), resolution = 0.05f)
+
+        val found = objectCells(map, listOf(FloorPlanShape(1, corners, outer = walls, inner = emptyList(), door = emptyList())))
+
+        assertEquals((20..22).flatMap { y -> (20..26).map { y * w + it } }, found.indices.filter { found[it] })
     }
 }
