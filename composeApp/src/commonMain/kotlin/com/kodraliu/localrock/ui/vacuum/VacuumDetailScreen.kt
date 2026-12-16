@@ -252,7 +252,11 @@ private fun VacuumDetailContent(
     val supportsVacuumThenMopRepeat by viewModel.supportsVacuumThenMopRepeat.collectAsState()
     val supportsCleanEfficiency by viewModel.supportsCleanEfficiency.collectAsState()
     val supportsPetSearch by viewModel.supportsPetSearch.collectAsState()
-    val liveMap by viewModel.repository.parsedMap.collectAsState()
+    val homeMap by viewModel.repository.parsedMap.collectAsState()
+    // While the robot has lost its place the home stays up; its scan is there for who wants to watch.
+    val scanMap by viewModel.repository.scanMap.collectAsState()
+    var showScan by remember(scanMap == null) { mutableStateOf(false) }
+    val liveMap = scanMap?.takeIf { showScan } ?: homeMap
     val lastKnown by viewModel.lastKnown.collectAsState()
     val lastKnownMap by viewModel.lastKnownMap.collectAsState()
     // A robot carried to its dock keeps its old map position until it re-localizes, so draw it at the charger.
@@ -790,6 +794,9 @@ private fun VacuumDetailContent(
                 deviceId = viewModel.repository.duid,
                 parsedMap = parsedMap,
                 offlineLines = offlineLines,
+                findingPlace = scanMap != null,
+                showScan = showScan,
+                onToggleScan = { showScan = !showScan },
                 busy = busy,
                 selectedRoomIds = selectedRoomIds,
                 sessionRoomNames = sessionRoomNames,
@@ -946,6 +953,9 @@ private fun MapHeroSection(
     deviceId: String,
     parsedMap: ParsedMap?,
     offlineLines: List<String>,
+    findingPlace: Boolean,
+    showScan: Boolean,
+    onToggleScan: () -> Unit,
     busy: Boolean,
     selectedRoomIds: List<Int>,
     sessionRoomNames: List<String>,
@@ -1011,6 +1021,24 @@ private fun MapHeroSection(
             onMore = onMore,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 6.dp),
         )
+
+        if (findingPlace) Surface(
+            onClick = onToggleScan,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shadowElevation = 4.dp,
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PulsingDot(AppColors.Brand)
+                Text("Finding its place", style = MaterialTheme.typography.bodyMedium)
+                Text(if (showScan) "Show home" else "Show scan", style = MaterialTheme.typography.labelLarge, color = AppColors.Brand)
+            }
+        }
 
         Column(
             modifier = Modifier

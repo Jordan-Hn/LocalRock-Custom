@@ -819,6 +819,7 @@ class VacuumRepository(
         session.deleteMap(mapFlag)
         fetchFloorMaps()
         if (_floorMaps.value.any { it.mapFlag == mapFlag }) throw MapEditException(NOT_CONFIRMED)
+        homeMap.forget()
         _parsedMap.value = null
         _mapBytes.value = null
         _rooms.value = emptyList()
@@ -1337,6 +1338,7 @@ class VacuumRepository(
         _currentFloorFlag.value = mapFlag
         runCatching { refreshStatus() }
         rawSegmentTable = null
+        homeMap.forget()
         _parsedMap.value = null
         _mapBytes.value = null
         runCatching { fetchMap() }
@@ -1507,6 +1509,12 @@ class VacuumRepository(
         }
     }
 
+    private val homeMap = com.kodraliu.localrock.shared.vacuum.map.HomeMap()
+    private val _scanMap = MutableStateFlow<ParsedMap?>(null)
+
+    /** What the robot is scanning to find its place again, while [parsedMap] goes on showing the home; else null. */
+    val scanMap: StateFlow<ParsedMap?> = _scanMap
+
     private suspend fun fetchMapLocked(): MapResponse {
         if (demo) {
             _mapStatus.value = "Demo mode — live map unavailable"
@@ -1517,15 +1525,18 @@ class VacuumRepository(
         try {
             val resp = session.fetchMap(sd, timeoutMs = 60_000L)
             _mapBytes.value = resp.data
-            saveMapForOffline(resp.data)
             val sizeKb = resp.data.size / 1024
             // Try B01 first (Q-series / newer firmware), then legacy "rr"-magic (S-series).
             val b01 = runCatching { parseB01Map(resp.data) }
             val parsed = b01.getOrNull()
                 ?: runCatching { parseLegacyMap(resp.data) }.getOrNull()
-            _parsedMap.value = parsed
-            if (parsed != null && parsed.rooms.isNotEmpty()) {
-                _rooms.value = parsed.rooms
+            val placed = parsed?.let { homeMap.place(it, _status.value) }
+            // The phone's copy is for showing the home, so a scan made while lost stays out of it.
+            if (placed?.scan == null) saveMapForOffline(resp.data)
+            _scanMap.value = placed?.scan
+            _parsedMap.value = placed?.shown
+            if (placed != null && placed.shown.rooms.isNotEmpty()) {
+                _rooms.value = placed.shown.rooms
             }
             applyRoomNames()
             if (parsed == null) {
@@ -1578,6 +1589,7 @@ class VacuumRepository(
                 runCatching { readMap(bytes) }.getOrNull()?.let { map ->
                     _mapBytes.value = bytes
                     _parsedMap.value = map
+                    homeMap.restore(map)
                     if (map.rooms.isNotEmpty()) _rooms.value = map.rooms
                     applyRoomNames()
                 }
