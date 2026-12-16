@@ -1,15 +1,6 @@
 package com.kodraliu.localrock.ui.vacuum
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bathtub
-import androidx.compose.material.icons.filled.Bed
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Deck
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.MeetingRoom
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Weekend
+import com.kodraliu.localrock.ui.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.rememberVectorPainter

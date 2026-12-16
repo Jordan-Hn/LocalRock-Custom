@@ -57,45 +57,28 @@ private class MapPalette(
     val markerRing: Color,
 )
 
-// Light is NOT the dark palette inverted: the rooms have to sit *above* their container, so the
-// hero behind them is near-white and these tints carry enough weight to advance against it.
-// Blue, salmon, teal and yellow in the order the Roborock app numbers them, then grey for a room it has no colour for.
-private val OfficialRoomColors = listOf(
-    Color(0xFF6EA8EB), Color(0xFFDB7F66), Color(0xFF26CFC8), Color(0xFFE8BA5C), Color(0xFFB8B8B8),
-)
-
-// Light mode sits the rooms on a pale grey page, so they are eased toward white to read as soft pastels.
-private val PastelRoomColors = OfficialRoomColors.map { lerp(it, Color.White, 0.18f) }
-
+// Quiet tints in the order rooms are numbered, then grey for a room without a colour slot. Ground that has been
+// cleaned, and rooms that are picked, take the accent on top of them.
 private val LightPalette = MapPalette(
-    // A softer slate than near-black: at 1px over pastel, near-black reads as harsh scratchy noise.
-    wall = Color(0xFF3A4A52),
-    floor = Color(0xFFE9EFEE),
-    rooms = PastelRoomColors,
-    // A light route over the room colours: visible where the robot went, without hatching the plan.
-    path = Color(0x80FFFFFF),
-    pathBand = Color(0x26FFFFFF),
-    charger = Color(0xFF1FB36A),
-    robot = Color(0xFF1FB36A),
+    wall = Color(0xFFB4BAC6),
+    floor = Color(0xFFE7EAF0),
+    rooms = listOf(Color(0xFFDDE2FB), Color(0xFFEFE6DD), Color(0xFFD5E5E6), Color(0xFFE9E3F0), Color(0xFFE5E8EE)),
+    path = Color(0x8C4B5BFF),
+    pathBand = Color(0xFFBFC8FF),
+    charger = Color(0xFF15181E),
+    robot = Color(0xFF4B5BFF),
     markerRing = Color(0xFFFFFFFF),
 )
 
-// Map pictures on the themed surface (editors, zone clean, dialogs) need a dark route in light mode.
-private val SurfaceLightPalette = MapPalette(
-    wall = LightPalette.wall, floor = LightPalette.floor, rooms = LightPalette.rooms,
-    path = Color(0xCC1B2A30), pathBand = Color(0x331B2A30),
-    charger = LightPalette.charger, robot = LightPalette.robot, markerRing = LightPalette.markerRing,
-)
-
 private val DarkPalette = MapPalette(
-    wall = Color(0xFF070B0C),
-    floor = Color(0xFF17201F),
-    rooms = OfficialRoomColors,
-    path = Color(0x99FFFFFF),
-    pathBand = Color(0x4CE5E5E5),
-    charger = Color(0xFF2ED47E),
-    robot = Color(0xFF2ED47E),
-    markerRing = Color(0xFF0B1112),
+    wall = Color(0xFF3A4150),
+    floor = Color(0xFF1F242D),
+    rooms = listOf(Color(0xFF232935), Color(0xFF2B303B), Color(0xFF20282F), Color(0xFF29293A), Color(0xFF242830)),
+    path = Color(0x8C8B97FF),
+    pathBand = Color(0xFF3A4380),
+    charger = Color(0xFFF1F3F6),
+    robot = Color(0xFF8B97FF),
+    markerRing = Color(0xFF0C0E12),
 )
 
 /**
@@ -106,7 +89,7 @@ private val DarkPalette = MapPalette(
 fun rememberMapBitmap(map: ParsedMap, drawRestrictions: Boolean = true, floorPlan: Boolean = true): ImageBitmap {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return remember(map, dark, drawRestrictions, floorPlan) {
-        renderMap(map, if (dark) DarkPalette else SurfaceLightPalette, drawRestrictions, floorPlan)
+        renderMap(map, if (dark) DarkPalette else LightPalette, drawRestrictions, floorPlan)
     }
 }
 
@@ -205,8 +188,8 @@ private fun hsv(hue: Float, saturation: Float, value: Float): Color {
 }
 
 /**
- * The selected rooms' floor cells at [scale] times the grid, each in a vivid version of that room's
- * own colour, on a transparent bitmap laid over the floor; null while nothing is selected. It
+ * The selected rooms' floor cells at [scale] times the grid, in the colour cleaned ground takes,
+ * on a transparent bitmap laid over the floor; null while nothing is selected. It
  * covers exactly the cells a tap on that room would pick.
  */
 @Composable
@@ -226,18 +209,18 @@ private fun renderSelection(map: ParsedMap, selected: Set<Int>, palette: MapPale
     val bitmap = ImageBitmap(map.width * scale, map.height * scale)
     val canvas = Canvas(bitmap)
     canvas.scale(scale.toFloat(), scale.toFloat())
-    val vivid = palette.rooms.map { vividOf(it) }
-    val slots = roomColorSlots(map, palette.rooms.size)
-    val paint = Paint()
+    val paint = Paint().apply { color = palette.pathBand }
+    // An outlined room is filled to its outline; the cells alone have the furniture cut out of them.
+    val outlined = map.floorPlanShapes().filter { it.segment in selected }
+    canvas.drawPath(planPath(outlined), paint)
+    val zoned = outlined.mapTo(HashSet()) { it.segment }
     for (y in 0 until map.height) {
         val rowOff = y * map.width
         // Same Y flip as renderMap, so the tint lands on the floor it belongs to.
         val drawY = (map.height - 1 - y).toFloat()
         for (x in 0 until map.width) {
             val room = map.roomIdAtCell(rowOff + x) ?: continue
-            if (room !in selected) continue
-            // A picked room keeps its own colour; the screen dims the others around it.
-            paint.color = palette.rooms[slots[room] ?: 0]
+            if (room !in selected || room in zoned) continue
             canvas.drawRect(Rect(x.toFloat(), drawY, x + 1f, drawY + 1f), paint)
         }
     }
@@ -395,7 +378,8 @@ private fun drawFloor(canvas: Canvas, map: ParsedMap, palette: MapPalette, floor
                     if (raw != null) {
                         // The flat map has no dark wall cells: a wall is painted as the room it belongs to.
                         val roomId = if (gv == 127) (flatWallRoom(grid, raw, w, h, x, y) ?: continue) else (raw[rowOff + x].toInt() ushr 3) and 0x1f
-                        if (roomId in zoned) continue
+                        // Beside outlined rooms, loose cells that belong to none are only the laser's spill.
+                        if (roomId in zoned || roomId in map.erasedRoomIds || (roomId == 0 && zoned.isNotEmpty())) continue
                         val base = palette.rooms[slots[roomId] ?: 0]
                         val pattern = patterns.getOrPut(roomId) {
                             floorPattern(map.segmentMaterials[roomId], map.segmentMaterialDirections[roomId])
@@ -415,7 +399,7 @@ private fun drawFloor(canvas: Canvas, map: ParsedMap, palette: MapPalette, floor
     }
     if (shapes.isNotEmpty()) {
         canvas.restore()
-        if (strokes) drawFloorPlanStrokes(canvas, shapes, 1f / FLOOR_PLAN_BITMAP_PX_PER_CELL)
+        if (strokes) drawFloorPlanStrokes(canvas, shapes, 1f / FLOOR_PLAN_BITMAP_PX_PER_CELL, if (palette === DarkPalette) FLOOR_PLAN_DARK else FLOOR_PLAN_LIGHT)
         return
     }
     val outline = mapOutlinePath(map)
@@ -437,7 +421,7 @@ private fun drawFloor(canvas: Canvas, map: ParsedMap, palette: MapPalette, floor
 }
 
 /** [cellsPerPx] converts the pixel widths of the look into cells: 1 / (screen pixels per cell). */
-private fun drawFloorPlanStrokes(canvas: Canvas, shapes: List<FloorPlanShape>, cellsPerPx: Float) {
+private fun drawFloorPlanStrokes(canvas: Canvas, shapes: List<FloorPlanShape>, cellsPerPx: Float, look: FloorPlanLook) {
     fun stroke(runs: List<FloorPlanRun>, color: Color, width: Float) {
         if (runs.isEmpty()) return
         val path = Path()
@@ -453,21 +437,71 @@ private fun drawFloorPlanStrokes(canvas: Canvas, shapes: List<FloorPlanShape>, c
             strokeJoin = StrokeJoin.Round
         })
     }
-    stroke(shapes.flatMap { it.outer }, FLOOR_PLAN_OUTER_COLOR, FLOOR_PLAN_OUTER_WIDTH_PX)
-    stroke(shapes.flatMap { it.inner }, FLOOR_PLAN_INNER_COLOR, FLOOR_PLAN_INNER_WIDTH_PX)
-    stroke(shapes.flatMap { it.door }, FLOOR_PLAN_DOOR_COLOR, FLOOR_PLAN_DOOR_WIDTH_PX)
+    stroke(shapes.flatMap { it.door }, look.door, FLOOR_PLAN_DOOR_WIDTH_PX)
+    stroke(shapes.flatMap { it.inner }, look.inner, FLOOR_PLAN_INNER_WIDTH_PX)
+    stroke(shapes.flatMap { it.outer }, look.outer, FLOOR_PLAN_OUTER_WIDTH_PX)
 }
 
-/** The floor-plan walls and doors at a constant width in screen pixels, through the map's transform, over the floor and tint. */
-internal fun DrawScope.drawFloorPlanStrokes(shapes: List<FloorPlanShape>, view: MapView, scale: Int) {
+/** Runs [draw] in grid cells, through the map's transform. */
+private inline fun DrawScope.inCells(view: MapView, scale: Int, draw: (Canvas) -> Unit) = withTransform({
+    transform(view.layerMatrix(0f))
+    scale(scale.toFloat(), scale.toFloat(), Offset.Zero)
+}) { draw(drawContext.canvas) }
+
+/** The floor-plan walls and doors at a constant width on screen, over the floor and tint. */
+internal fun DrawScope.drawFloorPlanStrokes(shapes: List<FloorPlanShape>, view: MapView, scale: Int, dark: Boolean) {
     if (shapes.isEmpty()) return
-    withTransform({
-        transform(view.layerMatrix(0f))
-        scale(scale.toFloat(), scale.toFloat(), Offset.Zero)
-    }) {
-        drawFloorPlanStrokes(drawContext.canvas, shapes, 1f / (view.k * scale))
+    val cellsPerDp = density / (view.k * scale)
+    inCells(view, scale) { drawFloorPlanStrokes(it, shapes, cellsPerDp, if (dark) FLOOR_PLAN_DARK else FLOOR_PLAN_LIGHT) }
+}
+
+private fun planPath(shapes: List<FloorPlanShape>): Path = Path().apply {
+    for (shape in shapes) {
+        moveTo(shape.fill[0].x, shape.fill[0].y)
+        for (i in 1 until shape.fill.size) lineTo(shape.fill[i].x, shape.fill[i].y)
+        close()
     }
 }
+
+/** A thin underside below the whole plan, drawn before the floor, so the plan sits on the page like a cut-out. */
+internal fun DrawScope.drawFloorPlanEdge(shapes: List<FloorPlanShape>, view: MapView, scale: Int, dark: Boolean) {
+    if (shapes.isEmpty()) return
+    val path = planPath(shapes)
+    val drop = 2.5f * density
+    val width = FLOOR_PLAN_OUTER_WIDTH_PX * density / (view.k * scale)
+    withTransform({ translate(top = drop) }) {
+        inCells(view, scale) { canvas ->
+            canvas.drawPath(path, Paint().apply {
+                color = (if (dark) FLOOR_PLAN_DARK else FLOOR_PLAN_LIGHT).edge
+                style = PaintingStyle.Stroke
+                strokeWidth = width
+                strokeJoin = StrokeJoin.Round
+            })
+        }
+    }
+}
+
+/** The ground the robot has covered, lit up; kept inside the rooms, and drawn before the walls. */
+internal fun DrawScope.drawCleanedGround(map: ParsedMap, shapes: List<FloorPlanShape>, view: MapView, scale: Int, dark: Boolean) {
+    if (map.pathMm.size < 2) return
+    val band = Paint().apply {
+        color = (if (dark) DarkPalette else LightPalette).pathBand
+        style = PaintingStyle.Stroke
+        strokeWidth = CLEANED_WIDTH_CELLS
+        strokeCap = StrokeCap.Round
+        strokeJoin = StrokeJoin.Round
+    }
+    val route = routePaths(map).first
+    inCells(view, scale) { canvas ->
+        canvas.save()
+        if (shapes.isNotEmpty()) canvas.clipPath(planPath(shapes))
+        canvas.drawPath(route, band)
+        canvas.restore()
+    }
+}
+
+/** About the robot's own width, so neighbouring passes join up into cleaned floor. */
+private const val CLEANED_WIDTH_CELLS = 6.5f
 
 private fun drawOverlays(canvas: Canvas, map: ParsedMap, palette: MapPalette, drawRestrictions: Boolean, includeRoute: Boolean = true) {
     if (includeRoute && map.pathMm.size >= 2) drawPath(canvas, map, palette)
@@ -510,7 +544,7 @@ internal fun DrawScope.drawRouteAndMarkers(map: ParsedMap, view: MapView, scale:
         transform(view.layerMatrix(0f))
         scale(scale.toFloat(), scale.toFloat(), Offset.Zero)
     }) {
-        if (map.pathMm.size >= 2) drawPath(drawContext.canvas, map, palette, faint = faintRoute)
+        if (map.pathMm.size >= 2) drawPath(drawContext.canvas, map, palette, faint = faintRoute, band = false)
         drawMarkers(drawContext.canvas, map, palette, view.yawDegrees, view.squash)
     }
 }
@@ -547,7 +581,8 @@ private fun drawWall(canvas: Canvas, map: ParsedMap, wall: VirtualWall) {
     })
 }
 
-private fun drawPath(canvas: Canvas, map: ParsedMap, palette: MapPalette, faint: Boolean = false) {
+/** The route in grid cells, as (cleaning, trips to the dock to wash the mop). */
+private fun routePaths(map: ParsedMap): Pair<Path, Path> {
     val main = Path()
     val wash = Path()
     var kind = -1
@@ -567,9 +602,14 @@ private fun drawPath(canvas: Canvas, map: ParsedMap, palette: MapPalette, faint:
         started = true
         kind = now
     }
+    return main to wash
+}
+
+private fun drawPath(canvas: Canvas, map: ParsedMap, palette: MapPalette, faint: Boolean = false, band: Boolean = true) {
+    val (main, wash) = routePaths(map)
     if (faint) {
         canvas.drawPath(main, Paint().apply {
-            color = MAP_IDLE_ROUTE_COLOR
+            color = palette.robot.copy(alpha = MAP_IDLE_ROUTE_ALPHA)
             style = PaintingStyle.Stroke
             strokeWidth = MAP_IDLE_ROUTE_WIDTH_CELLS
             strokeCap = StrokeCap.Round
@@ -577,24 +617,24 @@ private fun drawPath(canvas: Canvas, map: ParsedMap, palette: MapPalette, faint:
         })
         return
     }
-    // A wide faint band for the ground the robot has covered, under the thin line of its route.
-    canvas.drawPath(main, Paint().apply {
+    // The ground the robot has covered, under the thin line of its route.
+    if (band) canvas.drawPath(main, Paint().apply {
         color = palette.pathBand
         style = PaintingStyle.Stroke
-        strokeWidth = 6.5f
+        strokeWidth = CLEANED_WIDTH_CELLS
         strokeCap = StrokeCap.Round
         strokeJoin = StrokeJoin.Round
     })
     canvas.drawPath(main, Paint().apply {
         color = palette.path
         style = PaintingStyle.Stroke
-        strokeWidth = 0.7f
+        strokeWidth = 0.6f
         strokeCap = StrokeCap.Round
         strokeJoin = StrokeJoin.Round
     })
     // The trips to the dock to wash the mop are dashed.
     canvas.drawPath(wash, Paint().apply {
-        color = palette.path.copy(alpha = 0.2f) // white at #33 on the hero, the app's backWashPathColor
+        color = palette.path.copy(alpha = 0.3f)
         style = PaintingStyle.Stroke
         strokeWidth = 0.9f
         pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 3f))
@@ -608,7 +648,7 @@ private fun drawMarker(
     color: Color,
     ring: Color,
     square: Boolean,
-    radius: Float = 5.5f,
+    radius: Float = 4.4f,
     headingDegrees: Float = 0f,
 ) {
 
@@ -634,37 +674,17 @@ private fun drawMarker(
             lineTo(cellX - r * 0.6f, cellY - r * 0.05f)
             close()
         }
-        canvas.drawPath(house, Paint().apply { this.color = Color.White })
+        canvas.drawPath(house, Paint().apply { this.color = ring })
     } else {
-        canvas.drawCircle(Offset(cellX, cellY), radius + 1.5f, ringPaint)
-        drawRobotBody(canvas, Offset(cellX, cellY), radius, headingDegrees)
+        canvas.drawCircle(Offset(cellX, cellY), radius + 1.4f, ringPaint)
+        drawRobotBody(canvas, Offset(cellX, cellY), radius, headingDegrees, color, ring)
     }
 }
 
-/**
- * The robot seen from above, turned to its heading, with proportions from python-roborock.
- */
-private fun drawRobotBody(canvas: Canvas, c: Offset, r: Float, headingDegrees: Float) {
-    // A white shell with slate detail, as the robot looks from above, whatever the palette.
-    val ink = Color(0xFF455A64)
-    val unit = r / 16f
-    val line = r * 0.09f
-    fun stroke(color: Color) = Paint().apply { this.color = color; style = PaintingStyle.Stroke; strokeWidth = line }
-    fun fill(color: Color) = Paint().apply { this.color = color }
-    canvas.drawCircle(c, r, fill(Color.White))
-    canvas.drawCircle(c, r, stroke(ink))
-    canvas.drawCircle(c, unit * 14f, stroke(ink))
+/** The robot as an accent disc with its laser turret on the side it is heading for. */
+private fun drawRobotBody(canvas: Canvas, c: Offset, r: Float, headingDegrees: Float, color: Color, ring: Color) {
+    canvas.drawCircle(c, r, Paint().apply { this.color = color })
     val rad = headingDegrees / 180f * PI.toFloat()
-    // The bin cover is a chord on the side away from the heading.
-    val back = unit * 13f
-    fun end(offsetDegrees: Float): Offset {
-        val a = (headingDegrees + offsetDegrees) / 180f * PI.toFloat()
-        return Offset(c.x - back * cos(a), c.y + back * sin(a))
-    }
-    canvas.drawLine(end(104f), end(-104f), stroke(ink))
-    val lidar = Offset(c.x + unit * 3f * cos(rad), c.y - unit * 3f * sin(rad))
-    canvas.drawCircle(lidar, unit * 4f, fill(Color.White))
-    canvas.drawCircle(lidar, unit * 4f, stroke(ink))
-    val button = Offset(c.x + unit * 10f * cos(rad), c.y - unit * 10f * sin(rad))
-    canvas.drawCircle(button, unit * 2f, fill(ink.copy(alpha = 0.6f)))
+    val turret = Offset(c.x + r * 0.45f * cos(rad), c.y - r * 0.45f * sin(rad))
+    canvas.drawCircle(turret, r * 0.26f, Paint().apply { this.color = ring })
 }

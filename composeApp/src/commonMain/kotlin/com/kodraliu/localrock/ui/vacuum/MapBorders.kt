@@ -5,21 +5,21 @@ import androidx.compose.ui.graphics.Path
 
 // Flat map look, tuned in one place. Widths are in grid cells (a cell is 50 mm, roughly 4 to 6 screen px).
 /** Mid-grey line around the whole floor plan. */
-internal val MAP_OUTLINE_COLOR = Color(0xFF8A8F93)
+internal val MAP_OUTLINE_COLOR = Color(0xFFB4BAC6)
 internal const val MAP_OUTLINE_WIDTH_CELLS = 0.30f
 
 /** Thinner line where two rooms with different ids touch. */
-internal val MAP_ROOM_BORDER_COLOR = Color(0xFF7C8185)
+internal val MAP_ROOM_BORDER_COLOR = Color(0xFFB4BAC6)
 internal const val MAP_ROOM_BORDER_WIDTH_CELLS = 0.22f
 
-// Floor-plan look (maps with block 55): strokes by polygon edge type, colours from the official plugin.
-// Stroke widths are device pixels, drawn at screen scale so they do not shrink with the zoom.
-internal val FLOOR_PLAN_OUTER_COLOR = Color(0xFF959B9F)
-internal const val FLOOR_PLAN_OUTER_WIDTH_PX = 2.8f
-internal val FLOOR_PLAN_INNER_COLOR = Color(0xFFB4B9BC)
-internal const val FLOOR_PLAN_INNER_WIDTH_PX = 2.0f
-internal val FLOOR_PLAN_DOOR_COLOR = Color(0xFFF2F2F7)
-internal const val FLOOR_PLAN_DOOR_WIDTH_PX = 4.0f
+// Floor-plan look (maps with block 55): rooms as tinted plates set in thin walls, which are white on the light page
+// and the page itself on the dark one. Widths are in dp, drawn at screen scale so they do not shrink with the zoom.
+internal class FloorPlanLook(val outer: Color, val inner: Color, val door: Color, /** The plan's thin underside. */ val edge: Color)
+internal val FLOOR_PLAN_LIGHT = FloorPlanLook(outer = Color.White, inner = Color.White, door = Color(0xFFEDEFF4), edge = Color(0xFFC9CEDA))
+internal val FLOOR_PLAN_DARK = FloorPlanLook(outer = Color(0xFF0C0E12), inner = Color(0xFF0C0E12), door = Color(0xFF1A1E26), edge = Color(0xFF0C0E12))
+internal const val FLOOR_PLAN_OUTER_WIDTH_PX = 3.4f
+internal const val FLOOR_PLAN_INNER_WIDTH_PX = 2.6f
+internal const val FLOOR_PLAN_DOOR_WIDTH_PX = 2.6f
 
 /** Screen pixels per cell assumed when the plan is baked into a bitmap (thumbnails), which has no zoom to follow. */
 internal const val FLOOR_PLAN_BITMAP_PX_PER_CELL = 4f
@@ -29,17 +29,14 @@ internal const val FLOOR_PLAN_OUTER_WIDTH_CELLS = FLOOR_PLAN_OUTER_WIDTH_PX / FL
 internal const val FLOOR_TEXTURE_STRENGTH = 0.07f
 
 /** Carpet hatching contrast as a share of the full pattern: present, but quiet next to the room colour. */
-internal const val CARPET_HATCH_STRENGTH = 0.25f
+internal const val CARPET_HATCH_STRENGTH = 0.13f
 
-/** Background behind the map in the detail hero. */
-internal val MAP_HERO_BACKGROUND = Color(0xFF000000)
-
-/** The detail hero follows the theme: a soft grey page in light mode, near-black in dark mode. */
-internal val MAP_HERO_BACKGROUND_LIGHT = Color(0xFFEEF0F3)
-internal val MAP_HERO_BACKGROUND_DARK = Color(0xFF14181B)
+/** The detail hero is the page itself, so the plan floats on it. */
+internal val MAP_HERO_BACKGROUND_LIGHT = Color(0xFFF4F5F7)
+internal val MAP_HERO_BACKGROUND_DARK = Color(0xFF0C0E12)
 
 /** The route on a map that is not being cleaned: a thin faint line, no wide band. */
-internal val MAP_IDLE_ROUTE_COLOR = Color(0x40FFFFFF)
+internal const val MAP_IDLE_ROUTE_ALPHA = 0.28f
 internal const val MAP_IDLE_ROUTE_WIDTH_CELLS = 0.35f
 
 /** One straight border segment in drawn (Y-flipped) cell coordinates; either x0 == x1 or y0 == y1. */

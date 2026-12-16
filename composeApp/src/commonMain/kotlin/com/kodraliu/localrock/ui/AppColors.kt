@@ -1,18 +1,21 @@
 package com.kodraliu.localrock.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
-
+/** The few colours with a meaning of their own, in the shade the current theme needs. */
 object AppColors {
-    /** The brand blue: the Start and Enter buttons, the chosen tab, picked rooms and the app icon. */
-    val Brand = Color(0xFF3478F6)
-    val Good = Color(0xFF4CAF50)
-    val Warn = Color(0xFFFF9800)
-    val Water = Color(0xFF2196F3)
-    val DirtyWater = Color(0xFF795548)
-    val AccentPurple = Color(0xFF9C27B0)
-    val AccentIndigo = Color(0xFF5C6BC0)
-    val AccentRed = Color(0xFFF44336)
-    val AccentCyan = Color(0xFF00BCD4)
-    val AccentYellow = Color(0xFFFFEB3B)
+    /** What is chosen, or moving: the picked tab, picked rooms, progress, the robot on the map. */
+    val Brand: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiary
+
+    /** Finished or confirmed. Things that are merely fine stay grey. */
+    val Good: Color @Composable @ReadOnlyComposable get() = if (LocalDarkTheme.current) Color(0xFF6CCB9A) else Color(0xFF1F7A55)
+
+    /** Needs a person, soon or now. */
+    val Warn: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
+
+    /** Icons in lists and menus. */
+    val Quiet: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurfaceVariant
 }

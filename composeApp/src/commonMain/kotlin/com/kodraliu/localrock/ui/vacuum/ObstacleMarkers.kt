@@ -8,12 +8,9 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Share
+import com.kodraliu.localrock.ui.icons.Icons
 import com.kodraliu.localrock.ui.rememberPhotoExporter
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput

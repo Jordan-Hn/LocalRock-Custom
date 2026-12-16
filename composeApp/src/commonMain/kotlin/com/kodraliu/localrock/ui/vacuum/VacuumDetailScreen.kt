@@ -9,9 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -39,58 +36,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.BatteryUnknown
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Air
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Battery1Bar
-import androidx.compose.material.icons.filled.Battery2Bar
-import androidx.compose.material.icons.filled.Battery3Bar
-import androidx.compose.material.icons.filled.Battery4Bar
-import androidx.compose.material.icons.filled.Battery5Bar
-import androidx.compose.material.icons.filled.Battery6Bar
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.BatteryFull
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Dock
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Gamepad
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RotateRight
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.WaterDrop
+import com.kodraliu.localrock.ui.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
+import com.kodraliu.localrock.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -99,11 +50,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import com.kodraliu.localrock.ui.components.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -111,13 +62,13 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.OutlinedButton
+import com.kodraliu.localrock.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.kodraliu.localrock.ui.components.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -201,6 +152,11 @@ import com.kodraliu.localrock.shared.vacuum.map.MapObstacle
 import com.kodraliu.localrock.shared.vacuum.modelSubtitle
 import com.kodraliu.localrock.shared.vacuum.map.roomAtNorm
 import com.kodraliu.localrock.ui.AppColors
+import com.kodraliu.localrock.ui.LocalDarkTheme
+import com.kodraliu.localrock.ui.components.MenuRow
+import com.kodraliu.localrock.ui.components.Segments
+import com.kodraliu.localrock.shared.vacuum.routineSchedules
+import kotlinx.datetime.toLocalDateTime
 import com.kodraliu.localrock.ui.adaptive.LocalWindowLayout
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
@@ -235,7 +191,7 @@ private val ROUTE_OPTIONS = listOf(
 
 private val DEEP_ROUTES = setOf(MopRoute.DEEP, MopRoute.DEEP_PLUS)
 
-private val ACTIVE_CLEANING_STATES = setOf(
+internal val ACTIVE_CLEANING_STATES = setOf(
     VacuumStateCodes.CLEANING, VacuumStateCodes.SEGMENT_CLEANING,
     VacuumStateCodes.ZONED_CLEANING, VacuumStateCodes.SPOT_CLEANING,
 )
@@ -344,7 +300,6 @@ private fun VacuumDetailContent(
     var restoringMap by remember { mutableStateOf<FloorMap?>(null) }
     var restoringPicture by remember { mutableStateOf<ParsedMap?>(null) }
     var choosingMapToKeep by remember { mutableStateOf(false) }
-    var lastCleanArea by remember { mutableStateOf<Long?>(null) }
     var cleaningCount by remember { mutableIntStateOf(1) }
     // The map's pan/zoom lives here so it survives the compact ↔ two-pane switch.
     val mapViewport = remember { LiveMapViewport() }
@@ -360,7 +315,6 @@ private fun VacuumDetailContent(
     }
 
     LaunchedEffect(status.cleanArea) {
-        if ((status.cleanArea ?: 0L) > 0L) lastCleanArea = status.cleanArea
     }
     LaunchedEffect(status.cleanSequenceType) {
         if (status.cleanSequenceType == 1) cleaningCount = 1
@@ -530,6 +484,7 @@ private fun VacuumDetailContent(
                     consumables = consumables,
                     busy = busy,
                     onResolved = { viewModel.run("Marked as fixed") { it.resolveDockError() } },
+                    onPartDone = { part -> viewModel.run("Counter reset") { it.resetConsumable(part.field) } },
                     onMaintenance = { panel = null; viewModel.openMaintenance = true; onSettings() },
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
@@ -683,7 +638,6 @@ private fun VacuumDetailContent(
         CleanPanel(
             status = status,
             busy = busy,
-            lastCleanArea = lastCleanArea,
             target = cleanTarget,
             selectedRoomNames = selectedRoomNames,
             onTargetChange = { target ->
@@ -693,7 +647,6 @@ private fun VacuumDetailContent(
                     CleanTarget.ROOM -> cleanTarget = target
                 }
             },
-            onHistory = onHistory,
             onClean = {
                 sessionRoomIds = emptyList()
                 val order = viewModel.defaultCleanOrder()
@@ -719,13 +672,20 @@ private fun VacuumDetailContent(
             },
             onCleaningMode = { panel = DetailPanel.CleaningMode },
             onDockMenu = { panel = DetailPanel.Dock },
-            routines = routines,
+            modeTitle = modeLabel(status),
+            modeDetail = modeDetail(status),
             selectedRoutine = selectedRoutine,
-            onSelectRoutine = { selectedRoutine = if (selectedRoutine?.id == it.id) null else it },
-            onNewRoutine = { routineEditor = null to RoutineDraft(emptyList()) },
-            onEditRoutine = { routineEditor = it to parseRoutine(it.param) },
-            onRenameRoutine = { renamingRoutine = it },
-            onDeleteRoutine = { deletingRoutine = it },
+            routineStrip = {
+                RoutineStrip(
+                    state = routines,
+                    selected = selectedRoutine,
+                    onSelect = { selectedRoutine = if (selectedRoutine?.id == it.id) null else it },
+                    onNew = { routineEditor = null to RoutineDraft(emptyList()) },
+                    onEdit = { routineEditor = it to parseRoutine(it.param) },
+                    onRename = { renamingRoutine = it },
+                    onDelete = { deletingRoutine = it },
+                )
+            },
             onRunRoutine = { viewModel.runRoutine(it) },
         )
     }
@@ -779,24 +739,20 @@ private fun VacuumDetailContent(
     }
 
     val deviceName by viewModel.deviceName.collectAsState()
+    LaunchedEffect(Unit) { viewModel.loadRoutines() }
+    val nextClean = rememberNextClean(routines)
     Scaffold(
         topBar = {
-            // Name in the middle with what the robot is doing underneath, as a device page reads at a glance.
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            deviceName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Column {
+                        Text(deviceName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val dryingNow = rememberDryingActive(status)
-                        val (headline, headlineColor) = statusHeadline(status, dryingNow)
+                        val room = parsedMap?.rooms?.firstOrNull { it.id == status.cleaningRoomId }?.name
+                        val (headline, headlineColor) = statusHeadline(status, dryingNow, room, nextClean)
                         Text(
                             headline,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = headlineColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -821,11 +777,8 @@ private fun VacuumDetailContent(
                             )
                         }
                     }
-                    IconButton(onClick = { panel = DetailPanel.More }) {
-                        Icon(Icons.Default.GridView, contentDescription = "More actions")
-                    }
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Default.MoreHoriz, contentDescription = "Settings")
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 },
             )
@@ -857,6 +810,7 @@ private fun VacuumDetailContent(
                 // Each view keeps its own heading: this button turns whichever one is showing.
                 onRotate = { if (map3D) viewModel.turnMap3DBy(90f) else viewModel.rotateMap90() },
                 onToggle3D = { viewModel.setMap3D(!map3D) },
+                onMore = { panel = DetailPanel.More }.takeIf { !twoPane },
                 mapViewport = mapViewport,
                 faintRoute = status.state !in ACTIVE_CLEANING_STATES && status.state != VacuumStateCodes.PAUSED,
                 modifier = modifier,
@@ -1011,6 +965,7 @@ private fun MapHeroSection(
     onEditMap: () -> Unit,
     onRotate: () -> Unit,
     onToggle3D: () -> Unit,
+    onMore: (() -> Unit)?,
     mapViewport: LiveMapViewport,
     faintRoute: Boolean,
     modifier: Modifier = Modifier,
@@ -1044,8 +999,7 @@ private fun MapHeroSection(
             MapEmptyState(busy = busy, onLoadMap = onLoadMap, onRecover = onRecover, modifier = Modifier.fillMaxSize())
         }
 
-        // The map tools share one slim rail in the top-right corner, so nothing sits over the rooms
-        // and the bottom of the plan, where the dock usually is, stays clear.
+        // The map tools share one slim bar above the plan, which is framed to leave it room.
         MapToolRail(
             hasMap = parsedMap != null,
             busy = busy,
@@ -1054,7 +1008,8 @@ private fun MapHeroSection(
             onToggle3D = onToggle3D,
             onRotate = onRotate,
             onRefresh = onLoadMap,
-            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+            onMore = onMore,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 6.dp),
         )
 
         Column(
@@ -1095,7 +1050,7 @@ private fun FloorPicker(
             enabled = enabled,
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            modifier = Modifier.widthIn(max = 220.dp),
+            modifier = Modifier.widthIn(max = 160.dp),
         ) {
             Row(
                 modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -1184,7 +1139,6 @@ private val MIN_LABEL_WIDTH = 36.dp
 internal fun labelTextWidth(spanKnown: Boolean, roomPx: Float, minPx: Int, viewPx: Int): Int =
     if (!spanKnown) viewPx else roomPx.toInt().coerceAtLeast(minPx).coerceAtMost(viewPx)
 
-private val LABEL_PILL_FLAT = Color.White.copy(alpha = 0.8f)
 private val LABEL_PILL_3D = Color.Black.copy(alpha = 0.6f)
 
 @Composable
@@ -1218,12 +1172,14 @@ internal fun VacuumMapImage(
     // scrim reads as a scattering of heavy blobs and dominates the surface it sits on.
     val labelStyle = TextStyle(
         fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Color(0xFF0E1A26),
+        fontWeight = FontWeight.Medium,
+        fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
+        color = if (darkMap) Color(0xFFB6BCC8) else Color(0xFF4A505C),
     )
-    // Picked rooms carry the same blue as the Start button, with white numbers and names.
-    val selectedBgColor = CleanAccent
-    val selectedLabelStyle = labelStyle.copy(color = Color.White)
+    val selectedBgColor = AppColors.Brand
+    val selectedLabelStyle = labelStyle.copy(color = MaterialTheme.colorScheme.onTertiary)
+    val badgeColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val badgeInk = MaterialTheme.colorScheme.surface
     // While rooms are picked, the rest of the plan fades back toward the page so the picks stand out.
     val dimColor = (if (darkMap) MAP_HERO_BACKGROUND_DARK else MAP_HERO_BACKGROUND_LIGHT).copy(alpha = 0.6f)
     val roomIcons = rememberRoomIconPainters()
@@ -1269,14 +1225,16 @@ internal fun VacuumMapImage(
         )
     }
 
+    // Kept clear above the flat plan for the tool bar, and below it to match.
+    val toolBarSpace = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.toPx() }
     fun viewFor(width: Float, height: Float): MapView {
         // Fitted as if looking straight down, so the plan keeps its size as the camera is tilted
         // instead of shrinking and growing under the fingers.
         val fit = fitScale(
-            width, height,
+            width, if (is3D) height else (height - toolBarSpace).coerceAtLeast(height / 2),
             bounds.width * bitmap.width, bounds.height * bitmap.height,
             currentYaw, squash = 1f, freeTurning = is3D,
-        ) * (if (is3D) 1.1f else 0.84f) // the flat plan keeps a margin so no room touches the edge
+        ) * (if (is3D) 1.1f else 0.9f) // the flat plan keeps a margin so no room touches the edge
         return framedView(
             canvasW = width,
             canvasH = height,
@@ -1348,6 +1306,7 @@ internal fun VacuumMapImage(
             // Zoomed out, where many pixels share one on screen, smoothing avoids shimmer.
             val flatQuarterTurn = !is3D && yawDegrees % 90f == 0f
             val quality = if ((flatQuarterTurn && view.k >= 0.95f) || view.k >= 2f) FilterQuality.None else FilterQuality.Low
+            if (!is3D) drawFloorPlanEdge(floorShapes, view, scale, darkMap)
             drawMapLayer(bitmap, view, 0f, quality)
             // A selected room is tinted over the floor, and the path goes over the tint, so the
             // choice reads at a glance without hiding where the robot has been.
@@ -1355,7 +1314,8 @@ internal fun VacuumMapImage(
                 drawRect(dimColor)
                 drawMapLayer(it, view, 0f, quality)
             }
-            drawFloorPlanStrokes(floorShapes, view, scale)
+            if (!faintRoute) drawCleanedGround(map, floorShapes, view, scale, darkMap)
+            drawFloorPlanStrokes(floorShapes, view, scale, darkMap)
             drawMapLayer(overlayBitmap, view, 0f, quality)
             val robotNow = glidePoint(glideFrom, glideTo, glide.value)
             drawRouteAndMarkers(if (robotNow != null && robotNow != map.robotMm) map.copy(robotMm = robotNow) else map, view, scale, darkMap, faintRoute)
@@ -1390,17 +1350,17 @@ internal fun VacuumMapImage(
                 val order = selectedRoomIds.indexOf(room.id)
                 val selected = order >= 0
                 val text = if (selected) "${order + 1} · ${room.name}" else room.name
-                // Dark names on a light pill over the flat map; white names on a dark pill over the black 3D walls.
+                // Plain names on the flat map; white names on a dark pill over the 3D walls.
                 val style = when {
                     selected -> selectedLabelStyle
                     is3D -> labelStyle.copy(color = Color.White)
                     else -> labelStyle
                 }
-                // Each name has a round badge with its room type in front, as in the Roborock app. A room the
-                // robot's room table has no entry for shows the badge alone. A selected room keeps its numbered pill.
-                val badge = if (selected) 0f else 16.dp.toPx()
-                val badgeGap = if (selected) 0f else 3.dp.toPx()
+                // A room the robot's room table has no entry for shows a round badge with its room type instead of a
+                // name. A selected room has a numbered pill.
                 val unnamed = !(room.inRoomTable || room.name != "Room ${room.id}") && !selected
+                val badge = if (unnamed) 16.dp.toPx() else 0f
+                val badgeGap = 0f
                 val padX = 6.dp.toPx()
                 val padY = 3.dp.toPx()
                 val edge = 4.dp.toPx()
@@ -1427,14 +1387,9 @@ internal fun VacuumMapImage(
                 val lx = if (size.width > pillW + 2 * edge) cx.coerceIn(pillW / 2 + edge, size.width - pillW / 2 - edge) else cx
                 val ly = if (size.height > pillH + 2 * edge) cy.coerceIn(pillH / 2 + edge, size.height - pillH / 2 - edge) else cy
                 val pillTopLeft = Offset(lx - pillW / 2, ly - pillH / 2)
-                // A backing behind every name keeps it readable where it reaches past its room onto the black.
-                if (!unnamed) {
+                if (selected || (is3D && !unnamed)) {
                     drawRoundRect(
-                        color = when {
-                            selected -> selectedBgColor
-                            is3D -> LABEL_PILL_3D
-                            else -> LABEL_PILL_FLAT
-                        },
+                        color = if (selected) selectedBgColor else LABEL_PILL_3D,
                         topLeft = pillTopLeft,
                         size = Size(pillW, pillH),
                         cornerRadius = CornerRadius(pillH / 2),
@@ -1442,13 +1397,13 @@ internal fun VacuumMapImage(
                 }
                 labelHits += RoomLabelHit(room.id, Rect(pillTopLeft, Size(pillW, pillH)))
                 val left = lx - total / 2
-                if (!selected) {
+                if (unnamed) {
                     val centre = Offset(left + badge / 2, ly)
-                    drawCircle(color = Color(0xFF14202B), radius = badge / 2, center = centre)
+                    drawCircle(color = badgeColor, radius = badge / 2, center = centre)
                     val glyph = badge * 0.6f
                     withTransform({ translate(left = centre.x - glyph / 2, top = centre.y - glyph / 2) }) {
                         with(roomIcons.forTag(room.tag)) {
-                            draw(size = Size(glyph, glyph), colorFilter = ColorFilter.tint(Color.White))
+                            draw(size = Size(glyph, glyph), colorFilter = ColorFilter.tint(badgeInk))
                         }
                     }
                 }
@@ -1515,38 +1470,19 @@ private fun MoreActionsSheetContent(showFindPet: Boolean, onAction: (MoreAction)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp)
             .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            "More actions",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MoreActionItem(Modifier.weight(1f), Icons.Default.GridView, "Rooms", MaterialTheme.colorScheme.primary) { onAction(MoreAction.ROOMS) }
-            MoreActionItem(Modifier.weight(1f), Icons.Default.SelectAll, "Zone clean", AppColors.AccentIndigo) { onAction(MoreAction.ZONES) }
-            MoreActionItem(Modifier.weight(1f), Icons.Default.Place, "Pin & Go", AppColors.AccentPurple) { onAction(MoreAction.PIN_GO) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MoreActionItem(Modifier.weight(1f), Icons.Default.Gamepad, "Remote", AppColors.AccentCyan) { onAction(MoreAction.REMOTE) }
-            MoreActionItem(Modifier.weight(1f), Icons.Default.Schedule, "Schedule", AppColors.Water) { onAction(MoreAction.SCHEDULE) }
-            // Camera is hidden for now; MoreAction.CAMERA and the live view screen stay in place.
-            MoreActionItem(Modifier.weight(1f), Icons.Default.Edit, "Edit map", AppColors.AccentRed) { onAction(MoreAction.EDIT_MAP) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MoreActionItem(Modifier.weight(1f), Icons.Default.Dock, "Dock & care", AppColors.Good) { onAction(MoreAction.DOCK) }
-            MoreActionItem(Modifier.weight(1f), Icons.Default.History, "History", MaterialTheme.colorScheme.tertiary) { onAction(MoreAction.HISTORY) }
-            MoreActionItem(Modifier.weight(1f), Icons.Default.Map, "Maps", AppColors.Warn) { onAction(MoreAction.MAPS) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MoreActionItem(Modifier.weight(1f), Icons.AutoMirrored.Filled.PlaylistPlay, "Routines", MaterialTheme.colorScheme.secondary) { onAction(MoreAction.ROUTINES) }
-            if (showFindPet) {
-                MoreActionItem(Modifier.weight(1f), Icons.Default.Pets, "Find my pet", AppColors.AccentYellow) { onAction(MoreAction.FIND_PET) }
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            Spacer(Modifier.weight(1f))
-        }
+        MenuRow(Icons.Default.GridView, "Rooms", inset = 4.dp) { onAction(MoreAction.ROOMS) }
+        MenuRow(Icons.Default.SelectAll, "Clean a zone", inset = 4.dp) { onAction(MoreAction.ZONES) }
+        MenuRow(Icons.Default.Place, "Send to a spot", inset = 4.dp) { onAction(MoreAction.PIN_GO) }
+        // Camera is hidden for now; MoreAction.CAMERA and the live view screen stay in place.
+        MenuRow(Icons.Default.Gamepad, "Remote control", inset = 4.dp) { onAction(MoreAction.REMOTE) }
+        if (showFindPet) MenuRow(Icons.Default.Pets, "Find my pet", inset = 4.dp) { onAction(MoreAction.FIND_PET) }
+        MenuRow(Icons.AutoMirrored.Filled.PlaylistPlay, "Routines", inset = 4.dp) { onAction(MoreAction.ROUTINES) }
+        MenuRow(Icons.Default.Calendar, "Schedules", inset = 4.dp) { onAction(MoreAction.SCHEDULE) }
+        MenuRow(Icons.Default.Edit, "Edit map", inset = 4.dp) { onAction(MoreAction.EDIT_MAP) }
+        MenuRow(Icons.Default.Map, "Saved maps", inset = 4.dp) { onAction(MoreAction.MAPS) }
+        MenuRow(Icons.Default.Home, "Dock", inset = 4.dp) { onAction(MoreAction.DOCK) }
+        MenuRow(Icons.Default.History, "History", inset = 4.dp) { onAction(MoreAction.HISTORY) }
     }
 }
 
@@ -1588,7 +1524,7 @@ private fun RoutinesSheetContent(
                 )
             } else {
                 state.routines.forEach { scene ->
-                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                         Row(
                             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1612,42 +1548,6 @@ private fun RoutinesSheetContent(
         }
     }
 }
-
-@Composable
-private fun MoreActionItem(
-    modifier: Modifier,
-    icon: ImageVector,
-    label: String,
-    iconTint: Color,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Surface(shape = CircleShape, color = iconTint.copy(alpha = 0.15f), modifier = Modifier.size(40.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = iconTint)
-                }
-            }
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1720,7 +1620,7 @@ private fun CleaningModeSheetContent(
         )
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             modes.forEach { mode ->
                 ModeCard(mode, selected = mode == current, enabled = !busy) {
@@ -1770,7 +1670,7 @@ private fun CleaningModeSheetContent(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     val subtitle = when (selectedTab) {
-                        0 -> "Vac & Mop for daily clean"
+                        0 -> "Both together, for everyday cleaning"
                         1 -> "Mop only for delicate floors"
                         3 -> "Vacuum first, then mop"
                         else -> "Vacuum only mode"
@@ -1817,32 +1717,31 @@ private enum class CleanPlan(val label: String) {
 
 private enum class SheetMode(val label: String, val icon: ImageVector) {
     SMART("SmartPlan", Icons.Default.AutoAwesome),
-    VAC_MOP("Vac & Mop", Icons.Default.CleaningServices),
+    VAC_MOP("Vacuum and mop", Icons.Default.CleaningServices),
     VACUUM("Vacuum", Icons.Default.Air),
     MOP("Mop", Icons.Default.WaterDrop),
-    VAC_THEN_MOP("Vac then Mop", Icons.Default.Timeline),
-    CUSTOM("Customize", Icons.Default.Tune),
+    VAC_THEN_MOP("Vacuum, then mop", Icons.Default.Timeline),
+    CUSTOM("Room by room", Icons.Default.Tune),
 }
 
-/** A mode as a card with its icon over its name; the picked one fills with the brand blue. */
+/** A mode as a chip; the picked one is filled with ink. */
 @Composable
 private fun ModeCard(mode: SheetMode, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) CleanAccent else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.width(92.dp).height(88.dp),
+        shape = RoundedCornerShape(13.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.height(40.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(6.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 14.dp),
         ) {
-            Icon(mode.icon, contentDescription = null, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(mode.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
+            Icon(mode.icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(mode.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }
@@ -1939,52 +1838,15 @@ private fun RoomCleanModesEditor(
 
 @Composable
 private fun ModeOptionSelector(label: String, options: List<String>, selectedIndex: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
-    val currentValue = options.getOrElse(selectedIndex) { "" }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(currentValue, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEachIndexed { index, option ->
-                val selected = selectedIndex == index
-                Surface(
-                    onClick = { if (enabled) onSelect(index) },
-                    modifier = Modifier.weight(1f),
-                    shape = CircleShape,
-                    color = if (selected) CleanAccent else MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Text(option, modifier = Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center)
-                }
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Segments(options, selectedIndex, enabled) { onSelect(it) }
     }
 }
 
 @Composable
-private fun CountSelector(selected: Int, onSelect: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Cleaning count", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(if (selected == 1) "once" else "twice", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(1, 2).forEach { count ->
-                val isSelected = selected == count
-                Surface(onClick = { onSelect(count) }, modifier = Modifier.weight(1f), shape = CircleShape,
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Text("×$count", modifier = Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center)
-                }
-            }
-        }
-    }
-}
+private fun CountSelector(selected: Int, onSelect: (Int) -> Unit) =
+    ModeOptionSelector("Passes", listOf("Once", "Twice"), selected - 1, enabled = true) { onSelect(it + 1) }
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2003,29 +1865,18 @@ private fun DockSheetContent(
     onAutoEmptyModeChange: (Int) -> Unit,
     onReturnToDock: () -> Unit,
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
-        Spacer(Modifier.height(12.dp))
-        SecondaryTabRow(selectedTabIndex = selectedTab) {
-            listOf("Dock control", "Dock settings").forEachIndexed { i, title ->
-                Tab(selected = selectedTab == i, onClick = { selectedTab = i }, text = { Text(title) })
-            }
-        }
-        Box(Modifier.fillMaxWidth().heightIn(min = 340.dp)) {
-            when (selectedTab) {
-                0 -> DockControlTab(status, busy, onEmptyDustbin, onWashMop, onDryMop, onStopDry, onReturnToDock)
-                1 -> DockSettingsTab(
-                    dockSettings, dockCapabilities, status.dockType, status.dockStatus, busy,
-                    onWashModeChange, onWashFrequencyChange, onAutoEmptyModeChange,
-                )
-            }
-        }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
+        DockActions(status, busy, onEmptyDustbin, onWashMop, onDryMop, onStopDry, onReturnToDock)
+        SectionLabel("Settings", Modifier.padding(horizontal = 20.dp))
+        DockSettingRows(
+            dockSettings, dockCapabilities, status.dockType, status.dockStatus, busy,
+            onWashModeChange, onWashFrequencyChange, onAutoEmptyModeChange,
+        )
     }
 }
 
 @Composable
-private fun DockControlTab(
+private fun DockActions(
     status: VacuumStatus,
     busy: Boolean,
     onEmptyDustbin: () -> Unit,
@@ -2038,76 +1889,31 @@ private fun DockControlTab(
     val drying = status.dryStatus == 1 || status.state == VacuumStateCodes.DRYING_MOP
     val docked = isDocked(status.state)
 
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         // Sending the robot home is the dock button's first job, so it leads the sheet.
-        Button(
+        if (!docked) Button(
             onClick = onReturnToDock,
-            enabled = !busy && !docked,
-            colors = ButtonDefaults.buttonColors(containerColor = CleanAccent, contentColor = Color.White),
-            shape = CircleShape,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp).height(44.dp),
         ) {
-            Icon(Icons.Default.Home, contentDescription = null)
+            Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (docked) "On the dock" else "Return to dock", fontWeight = FontWeight.SemiBold)
+            Text("Return to dock")
         }
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (drying) {
-                DockStatusRow(
-                    label = "Mop dryer",
-                    value = status.remainingDryTimeSec
-                        ?.takeIf { it > 0 }
-                        ?.let { sec -> "Drying — ${((sec + 59) / 60)}m left" }
-                        ?: "Drying",
-                    color = AppColors.Warn,
-                )
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DockActionButton(Modifier.weight(1f), Icons.Default.Delete, AppColors.Good, "Empty", !busy, onEmptyDustbin)
-            DockActionButton(Modifier.weight(1f), Icons.Default.WaterDrop, AppColors.Water, "Wash", !busy && waterAttached, onWashMop)
-            if (drying) {
-                DockActionButton(Modifier.weight(1f), Icons.Default.Stop, AppColors.Warn, "Stop dry", !busy, onStopDry)
-            } else {
-                DockActionButton(Modifier.weight(1f), Icons.Default.Air, AppColors.Warn, "Dry", !busy, onDryMop)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DockStatusRow(label: String, value: String, color: Color) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.size(8.dp).background(color, CircleShape))
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun DockActionButton(modifier: Modifier = Modifier, icon: ImageVector, iconTint: Color, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = modifier, enabled = enabled, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(modifier = Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(shape = CircleShape, color = if (enabled) iconTint.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(40.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, modifier = Modifier.size(20.dp), tint = if (enabled) iconTint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f))
-                }
-            }
-            Text(label, style = MaterialTheme.typography.labelMedium, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f))
+        MenuRow(Icons.Default.Delete, "Empty the dustbin", enabled = !busy, onClick = onEmptyDustbin)
+        MenuRow(Icons.Default.WaterDrop, "Wash the mop", enabled = !busy && waterAttached, onClick = onWashMop)
+        if (drying) {
+            val left = status.remainingDryTimeSec?.takeIf { it > 0 }?.let { "${(it + 59) / 60} min left" }
+            MenuRow(Icons.Default.Stop, "Stop drying", left, enabled = !busy, onClick = onStopDry)
+        } else {
+            MenuRow(Icons.Default.Air, "Dry the mop", enabled = !busy, onClick = onDryMop)
         }
     }
 }
 
 
 @Composable
-private fun DockSettingsTab(
+private fun DockSettingRows(
     dockSettings: DockSettings,
     dockCapabilities: DockCapabilities,
     dockType: Int?,
@@ -2131,12 +1937,10 @@ private fun DockSettingsTab(
     val washModeEnabled = !busy && dockKnown && dockSettings.washMode != null && washModes.isNotEmpty()
     val autoEmptyEnabled = !busy && dockSettings.autoEmptyMode != null && autoEmptyModes.isNotEmpty()
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DockSettingCard(Modifier.weight(1f), Icons.Default.Repeat, AppColors.Water, "Mop wash frequency", washFrequencyLabel(smartWash), washFrequencyEnabled) { dialogTarget = "wash_freq" }
-            DockSettingCard(Modifier.weight(1f), Icons.Default.WaterDrop, AppColors.Water, "Washing mode", dockCapabilities.washModeLabel(dockSettings.washMode, dockType), washModeEnabled) { dialogTarget = "wash_mode" }
-        }
-        DockSettingCard(Modifier.fillMaxWidth(), Icons.Default.Delete, MaterialTheme.colorScheme.primary, "Auto-empty mode", dockCapabilities.autoEmptyModeLabel(dockSettings.autoEmptyMode), autoEmptyEnabled) { dialogTarget = "auto_empty" }
+    Column(Modifier.fillMaxWidth()) {
+        MenuRow(Icons.Default.Repeat, "Wash the mop every", washFrequencyLabel(smartWash), washFrequencyEnabled) { dialogTarget = "wash_freq" }
+        MenuRow(Icons.Default.WaterDrop, "Washing", dockCapabilities.washModeLabel(dockSettings.washMode, dockType), washModeEnabled) { dialogTarget = "wash_mode" }
+        MenuRow(Icons.Default.Delete, "Emptying", dockCapabilities.autoEmptyModeLabel(dockSettings.autoEmptyMode), autoEmptyEnabled) { dialogTarget = "auto_empty" }
     }
 
     when (dialogTarget) {
@@ -2164,22 +1968,6 @@ private fun DockSettingsTab(
             enabled = autoEmptyEnabled,
             onDismiss = { dialogTarget = null },
         )
-    }
-}
-
-@Composable
-private fun DockSettingCard(modifier: Modifier, icon: ImageVector, iconTint: Color, title: String, value: String, enabled: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = modifier, enabled = enabled, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Surface(shape = CircleShape, color = iconTint.copy(alpha = 0.15f), modifier = Modifier.size(36.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(18.dp), iconTint) }
-            }
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(14.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
     }
 }
 
@@ -2410,7 +2198,7 @@ private fun MapsSheetContent(
 
         // A robot that holds saved maps keeps maps, whatever its status says.
         if (mapSaving == false && floorMaps.isEmpty() && !loading) {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Map saving is off", style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -2658,7 +2446,7 @@ private fun SavedMapPreview(label: String, map: ParsedMap?, failed: Boolean, mod
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -2753,7 +2541,7 @@ private fun DialogMapPicture(map: ParsedMap) {
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
         SavedMapImage(map, Modifier.fillMaxSize().padding(8.dp))
     }
@@ -2783,14 +2571,6 @@ private fun DeleteMapDialog(floor: FloorMap, onConfirm: () -> Unit, onDismiss: (
 
 
 @Composable
-private fun batteryColor(battery: Int?): Color = when {
-    battery == null -> MaterialTheme.colorScheme.onSurfaceVariant
-    battery <= 15 -> MaterialTheme.colorScheme.error
-    battery <= 40 -> AppColors.Warn
-    else -> AppColors.Good
-}
-
-@Composable
 private fun stateLabel(state: Int?): String =
     if (state == null) "—" else VacuumStateCodes.describe(state)
 
@@ -2802,18 +2582,6 @@ private fun dryingLabel(remainingDrySec: Long?): String {
     return if (left != null) "Drying mop · $left" else "Drying mop"
 }
 
-
-private fun isBusyState(state: Int?): Boolean = when (state) {
-    null,
-    VacuumStateCodes.IDLE,
-    VacuumStateCodes.NOT_CHARGING,
-    VacuumStateCodes.CHARGING,
-    VacuumStateCodes.CHARGER_DISCONNECTED,
-    VacuumStateCodes.CHARGING_COMPLETE,
-    VacuumStateCodes.OFFLINE,
-    VacuumStateCodes.SHUTTING_DOWN -> false
-    else -> true
-}
 
 @Composable
 private fun PulsingDot(color: Color, modifier: Modifier = Modifier) {
@@ -2831,27 +2599,21 @@ private fun PulsingDot(color: Color, modifier: Modifier = Modifier) {
     )
 }
 
-@Composable
-private fun stateTint(state: Int?): Color = when (state) {
-    VacuumStateCodes.WASHING_MOP, VacuumStateCodes.GOING_TO_WASH_MOP,
-    VacuumStateCodes.DRYING_MOP, VacuumStateCodes.WASHING_MOP_ALT -> MaterialTheme.colorScheme.tertiary
-    VacuumStateCodes.ERROR, VacuumStateCodes.CHARGING_ERROR -> MaterialTheme.colorScheme.error
-    VacuumStateCodes.CLEANING, VacuumStateCodes.SEGMENT_CLEANING,
-    VacuumStateCodes.ZONED_CLEANING, VacuumStateCodes.SPOT_CLEANING,
-    VacuumStateCodes.STARTING, VacuumStateCodes.MANUAL_MODE,
-    VacuumStateCodes.REMOTE_CONTROL_ACTIVE, VacuumStateCodes.PAUSED,
-    VacuumStateCodes.RETURNING_HOME, VacuumStateCodes.DOCKING,
-    VacuumStateCodes.GOING_TO_TARGET, VacuumStateCodes.MAPPING -> MaterialTheme.colorScheme.primary
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
+/** The suction and water the next clean will use, where the robot's mode is made of them. */
+private fun modeDetail(status: VacuumStatus): String? {
+    if (isSmartModeSet(status.fanPower, status.waterBoxCustomMode, null)) return "Chosen by the robot"
+    if (isCustomizeModeSet(status.fanPower, status.waterBoxCustomMode, null)) return "Set room by room"
+    val suction = FAN_OPTIONS.firstOrNull { it.first == status.fanPower }?.second
+    val water = WATER_OPTIONS.firstOrNull { it.first == WaterBoxMode.normalize(status.waterBoxCustomMode) }?.second
+        ?.takeIf { status.waterBoxCustomMode != WaterBoxMode.OFF }?.let { "${it.lowercase()} water" }
+    return listOfNotNull(suction, water).joinToString(", ").replaceFirstChar { it.uppercase() }.ifEmpty { null }
 }
 
 
 // ---- Device page: map tools, cleaning panel ----
 
 /** The accent for the main action and the chosen tab. */
-private val CleanAccent = AppColors.Brand
-
-internal enum class CleanTarget(val label: String) { FULL("Full"), ROOM("Room"), ZONE("Zone"), ROUTINE("Routine") }
+private val CleanAccent: Color @Composable get() = AppColors.Brand
 
 /**
  * Under the Routine tab: the robot's routines as cards, then a New card. Tapping a card picks it for
@@ -2919,7 +2681,7 @@ private fun RoutineCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = if (selected) CleanAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = if (selected) CleanAccent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHighest,
         border = if (selected) BorderStroke(2.dp, CleanAccent) else null,
         modifier = Modifier.width(168.dp).height(84.dp),
     ) {
@@ -2954,7 +2716,7 @@ private fun RoutineCard(
     }
 }
 
-/** The map's tools stacked in one translucent rail, out of the way of the plan. */
+/** The map's tools in one slim bar, with the way to everything else at its end. */
 @Composable
 private fun MapToolRail(
     hasMap: Boolean,
@@ -2964,30 +2726,33 @@ private fun MapToolRail(
     onToggle3D: () -> Unit,
     onRotate: () -> Unit,
     onRefresh: () -> Unit,
+    onMore: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val dark = LocalDarkTheme.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-        shadowElevation = 2.dp,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shadowElevation = if (dark) 0.dp else 4.dp,
+        border = if (dark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            @Composable
+            fun tool(icon: ImageVector, label: String, tint: Color = LocalContentColor.current, onClick: () -> Unit) =
+                IconButton(onClick = onClick, modifier = Modifier.size(38.dp)) {
+                    Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = tint)
+                }
             if (hasMap) {
-                IconButton(onClick = onEditMap, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit map", modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = onToggle3D, modifier = Modifier.size(40.dp)) {
-                    Text(if (is3D) "3D" else "2D", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                }
-                IconButton(onClick = onRotate, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Default.RotateRight, contentDescription = "Rotate map 90°", modifier = Modifier.size(20.dp))
-                }
+                tool(Icons.Default.Cube, if (is3D) "Show the flat map" else "Show the map in 3D", if (is3D) AppColors.Brand else LocalContentColor.current, onToggle3D)
+                tool(Icons.Default.RotateRight, "Rotate map 90°", onClick = onRotate)
+                tool(Icons.Default.Edit, "Edit map", onClick = onEditMap)
             }
-            IconButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.size(40.dp)) {
-                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Default.Refresh, contentDescription = "Refresh map", modifier = Modifier.size(20.dp))
-            }
+            if (busy) Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 1.5.dp)
+            } else tool(Icons.Default.Refresh, "Refresh map", onClick = onRefresh)
+            onMore?.let { tool(Icons.Default.MoreHoriz, "More actions", onClick = it) }
         }
     }
 }
@@ -3022,272 +2787,54 @@ private fun rememberDryingActive(status: VacuumStatus): Boolean {
     return status.dryStatus == 1 && moving && !stuck
 }
 
+/** The next scheduled clean, kept while the routines are being read again. */
+@Composable
+internal fun rememberNextClean(routines: RoutinesState): String? {
+    var label by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(routines) {
+        val loaded = (routines as? RoutinesState.Loaded)?.routines ?: return@LaunchedEffect
+        val schedules = loaded.filter { it.enabled }.flatMap { routineSchedules(it.param) }
+        while (true) {
+            label = nextCleanLabel(schedules, kotlinx.datetime.Instant.fromEpochSeconds(currentEpochSeconds()).toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()))
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+    return label
+}
+
 /** What the robot is doing, for the line under its name: its own error first, then drying, then its state. */
 @Composable
-private fun statusHeadline(status: VacuumStatus, drying: Boolean): Pair<String, Color> {
+private fun statusHeadline(status: VacuumStatus, drying: Boolean, room: String?, nextClean: String?): Pair<String, Color> {
     val errorCode = status.errorCode ?: 0
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val resting = status.state == VacuumStateCodes.CHARGING || status.state == VacuumStateCodes.CHARGING_COMPLETE || status.state == VacuumStateCodes.IDLE
     return when {
         errorCode != 0 -> VacuumErrorCodes.describe(errorCode) to MaterialTheme.colorScheme.error
-        drying -> dryingLabel(status.remainingDryTimeSec) to MaterialTheme.colorScheme.tertiary
-        isBusyState(status.state) -> stateLabel(status.state) to stateTint(status.state)
-        else -> stateLabel(status.state) to MaterialTheme.colorScheme.onSurfaceVariant
+        drying -> dryingLabel(status.remainingDryTimeSec) to quiet
+        room != null && status.state in ACTIVE_CLEANING_STATES -> "Cleaning: $room" to quiet
+        resting && status.battery != null -> {
+            val power = when {
+                status.state == VacuumStateCodes.IDLE -> "Idle, ${status.battery}%"
+                status.battery >= 100 -> "Charged"
+                else -> "Charging, ${status.battery}%"
+            }
+            (if (nextClean != null) "$power. Next $nextClean" else power) to quiet
+        }
+        else -> stateLabel(status.state) to quiet
     }
 }
 
 private fun modeLabel(status: VacuumStatus): String {
     val mopping = (status.waterBoxCustomMode ?: WaterBoxMode.OFF) != WaterBoxMode.OFF
     return when {
-        status.cleanSequenceType == 1 -> "Vac → Mop"
+        status.cleanSequenceType == 1 -> "Vacuum, then mop"
         isSmartModeSet(status.fanPower, status.waterBoxCustomMode, null) -> CleanPlan.SMART.label
         isCustomizeModeSet(status.fanPower, status.waterBoxCustomMode, null) -> "Custom"
         mopping && status.fanPower == VacuumFanPower.OFF -> "Mop"
-        mopping -> "Vac & Mop"
+        mopping -> "Vacuum and mop"
         else -> "Vacuum"
     }
 }
-
-/**
- * The panel under the map: the last clean's numbers, what to clean (Full, Room, Zone), and the
- * controls, with Start in the middle between the cleaning mode and the dock.
- */
-@Composable
-private fun CleanPanel(
-    status: VacuumStatus,
-    busy: Boolean,
-    lastCleanArea: Long?,
-    target: CleanTarget,
-    selectedRoomNames: List<String>,
-    onTargetChange: (CleanTarget) -> Unit,
-    onHistory: () -> Unit,
-    onClean: () -> Unit,
-    onCleanRooms: () -> Unit,
-    onClearSelection: () -> Unit,
-    onPause: () -> Unit,
-    onSkipRoom: () -> Unit,
-    onResume: () -> Unit,
-    onStop: () -> Unit,
-    onDock: () -> Unit,
-    onCleaningMode: () -> Unit,
-    onDockMenu: () -> Unit,
-    routines: RoutinesState,
-    selectedRoutine: Scene?,
-    onSelectRoutine: (Scene) -> Unit,
-    onNewRoutine: () -> Unit,
-    onEditRoutine: (Scene) -> Unit,
-    onRenameRoutine: (Scene) -> Unit,
-    onDeleteRoutine: (Scene) -> Unit,
-    onRunRoutine: (Scene) -> Unit,
-) {
-    val isCleaning = status.state in ACTIVE_CLEANING_STATES
-    val isPaused = status.state == VacuumStateCodes.PAUSED
-    val active = isCleaning || isPaused
-    val roomsPicked = selectedRoomNames.isNotEmpty()
-    val routineMode = target == CleanTarget.ROUTINE
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp,
-    ) {
-        Column(
-            modifier = Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            CleanStatsRow(status = status, lastCleanArea = lastCleanArea, onClick = onHistory)
-
-            if (!active) {
-                TargetTabs(target = target, enabled = !busy, onSelect = onTargetChange)
-                if (target == CleanTarget.ROOM) {
-                    RoomSelectionLine(selectedRoomNames, onClear = onClearSelection)
-                }
-                if (routineMode) {
-                    RoutineStrip(
-                        state = routines,
-                        selected = selectedRoutine,
-                        onSelect = onSelectRoutine,
-                        onNew = onNewRoutine,
-                        onEdit = onEditRoutine,
-                        onRename = onRenameRoutine,
-                        onDelete = onDeleteRoutine,
-                    )
-                }
-            }
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    if (active) {
-                        SideAction(Icons.Default.Stop, "Stop", enabled = !busy, onClick = onStop)
-                    } else {
-                        SideAction(Icons.Default.Tune, modeLabel(status), enabled = !busy, onClick = onCleaningMode)
-                    }
-                }
-                val startEnabled = !busy && (active || when (target) {
-                    CleanTarget.ROOM -> roomsPicked
-                    CleanTarget.ROUTINE -> selectedRoutine != null
-                    else -> true
-                })
-                val (icon, label) = when {
-                    isCleaning -> Icons.Default.Pause to "Pause"
-                    isPaused -> Icons.Default.PlayArrow to "Resume"
-                    target == CleanTarget.ROOM && roomsPicked ->
-                        Icons.Default.PlayArrow to (if (selectedRoomNames.size == 1) "Clean 1 room" else "Clean ${selectedRoomNames.size} rooms")
-                    routineMode && selectedRoutine != null -> Icons.Default.PlayArrow to "Run routine"
-                    else -> Icons.Default.PlayArrow to "Start"
-                }
-                StartButton(icon = icon, label = label, enabled = startEnabled) {
-                    when {
-                        isCleaning -> onPause()
-                        isPaused -> onResume()
-                        target == CleanTarget.ROOM -> onCleanRooms()
-                        routineMode -> selectedRoutine?.let(onRunRoutine)
-                        else -> onClean()
-                    }
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    // Mid-clean it sends the robot home at once; otherwise it opens the dock's controls.
-                    SideAction(Icons.Default.Home, "Dock", enabled = !busy, onClick = if (active) onDock else onDockMenu)
-                }
-            }
-            // Whole-home and room cleans go room by room; the robot can leave the one it is in.
-            if (status.state == VacuumStateCodes.CLEANING || status.state == VacuumStateCodes.SEGMENT_CLEANING) {
-                OutlinedButton(onClick = onSkipRoom, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.SkipNext, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Skip this room")
-                }
-            }
-        }
-    }
-}
-
-/** Area, time and battery in three columns; tapping them opens the cleaning history. */
-@Composable
-private fun CleanStatsRow(status: VacuumStatus, lastCleanArea: Long?, onClick: () -> Unit) {
-    // clean_area is reported in mm²; shown as m² with one decimal.
-    val area = lastCleanArea?.let { mm2 -> (mm2 / 100_000).let { "${it / 10}.${it % 10}" } } ?: "—"
-    val minutes = status.cleanTime?.takeIf { it > 0 }?.let { (it / 60).toString() } ?: "—"
-    val battery = status.battery?.toString() ?: "—"
-    // Some robots keep charge_status at 1 while out cleaning, so it only counts while on the dock.
-    val charging = status.state == VacuumStateCodes.CHARGING || (status.chargeStatus == 1 && isDocked(status.state))
-    Surface(onClick = onClick, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
-            StatColumn(area, "m²", "Cleaned area", Modifier.weight(1f))
-            StatColumn(minutes, "min", "Cleaning time", Modifier.weight(1f))
-            StatColumn(battery, "%", if (charging) "Charging" else "Battery", Modifier.weight(1f), valueColor = batteryColor(status.battery))
-        }
-    }
-}
-
-@Composable
-private fun StatColumn(value: String, unit: String, label: String, modifier: Modifier, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = valueColor)
-            if (value != "—") {
-                Spacer(Modifier.width(2.dp))
-                Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
-            }
-        }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** Full / Room / Zone as one segmented pill. */
-@Composable
-private fun TargetTabs(target: CleanTarget, enabled: Boolean, onSelect: (CleanTarget) -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().height(40.dp),
-    ) {
-        Row(Modifier.padding(3.dp)) {
-            CleanTarget.entries.forEach { t ->
-                val selected = t == target
-                Surface(
-                    onClick = { onSelect(t) },
-                    enabled = enabled,
-                    shape = CircleShape,
-                    color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                    shadowElevation = if (selected) 1.dp else 0.dp,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            t.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selected) CleanAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Under the Room tab: a hint until rooms are tapped, then the picked rooms in cleaning order. */
-@Composable
-private fun RoomSelectionLine(roomNames: List<String>, onClear: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (roomNames.isEmpty()) "Tap rooms on the map to choose what to clean"
-            else roomNames.mapIndexed { i, n -> "${i + 1}. $n" }.joinToString("   "),
-            style = MaterialTheme.typography.bodySmall,
-            color = if (roomNames.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (roomNames.isNotEmpty()) {
-            TextButton(onClick = onClear) { Text("Clear") }
-        }
-    }
-}
-
-/** A round secondary control with its name underneath. */
-@Composable
-private fun SideAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    // Centred on the Start button, with the labels of all three on one line.
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 8.dp)) {
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.size(52.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, modifier = Modifier.size(24.dp))
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** The main action: a large round button in the accent colour. */
-@Composable
-private fun StartButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            shape = CircleShape,
-            color = if (enabled) CleanAccent else MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = Color.White,
-            shadowElevation = if (enabled) 4.dp else 0.dp,
-            modifier = Modifier.size(68.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(34.dp))
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
 
 /** How long the robot marker takes to glide to a newly reported position: about one map refresh. */
 private const val ROBOT_GLIDE_MS = 1_400

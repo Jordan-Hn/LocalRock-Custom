@@ -1,8 +1,10 @@
 package com.kodraliu.localrock.ui.vacuum
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import com.kodraliu.localrock.shared.vacuum.DndAction
 import com.kodraliu.localrock.shared.vacuum.CarePart
-import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,63 +27,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Gamepad
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.Air
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Cached
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Edit
+import com.kodraliu.localrock.ui.icons.Icons
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.components.Icon
+import com.kodraliu.localrock.ui.components.MenuRow
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.kodraliu.localrock.ui.components.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.kodraliu.localrock.ui.components.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -196,6 +160,14 @@ fun VacuumSettingsScreen(
     val repository = viewModel.repository
     val mapRotation = 0 // the live map has no rotation setting yet (#81 adds it)
     val deviceName by viewModel.deviceName.collectAsState()
+    val routines by viewModel.routines.collectAsState()
+    val nextClean = rememberNextClean(routines)
+    LaunchedEffect(Unit) {
+        // For the values beside the menu's entries.
+        runCatching { repository.fetchDndSettings() }
+        runCatching { repository.fetchRobotSettings() }
+        runCatching { repository.fetchCleanSummary() }
+    }
     var renaming by remember { mutableStateOf(false) }
     if (renaming) {
         RenameRobotDialog(
@@ -245,6 +217,15 @@ fun VacuumSettingsScreen(
 
     when (route) {
         SettingsRoute.Root -> SettingsRootScreen(
+            values = SettingsValues(
+                history = cleanSummary?.totalCount?.let { "$it cleans" },
+                nextClean = nextClean,
+                rooms = rooms.size.takeIf { it > 0 }?.let { "$it rooms" },
+                quietHours = dndSettings?.let { if (it.enabled) "${clock(it.startHour, it.startMinute)} to ${clock(it.endHour, it.endMinute)}" else "Off" },
+                status = attentionCount(status, consumables).let { if (it == 0) "All good" else "$it to do" },
+                needsAttention = attentionCount(status, consumables) > 0,
+                volume = robotSettings?.volume?.let { "$it%" },
+            ),
             deviceName = deviceName,
             onRename = { renaming = true },
             modelName = viewModel.modelDisplayName ?: viewModel.modelName,
@@ -333,6 +314,7 @@ fun VacuumSettingsScreen(
                     consumables = consumables,
                     busy = busy,
                     onResolved = { viewModel.run("Marked as fixed") { it.resolveDockError() } },
+                    onPartDone = { part -> viewModel.run("Counter reset") { it.resetConsumable(part.field) } },
                     onMaintenance = { route = SettingsRoute.Maintenance },
                     modifier = Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 20.dp, vertical = 16.dp),
                 )
@@ -485,6 +467,7 @@ fun VacuumHistoryScreen(viewModel: VacuumViewModel, onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsRootScreen(
+    values: SettingsValues,
     deviceName: String,
     onRename: () -> Unit,
     modelName: String?,
@@ -522,77 +505,35 @@ private fun SettingsRootScreen(
     ) { padding ->
         CenteredContent {
             LazyColumn(contentPadding = padding) {
-                // The official menu's order: history first, then schedules, upkeep, cleaning, dock,
-                // obstacles, maps, the camera, extras, the robot itself, and the manual-drive tools.
-                val rows = buildList<SettingsEntry> {
-                    add(SettingsEntry(Icons.Default.MonitorHeart, AppColors.Good, "Status", "Tanks, dust bag, errors and parts at a glance", onStatus))
-                    add(SettingsEntry(Icons.Default.History, AppColors.AccentCyan, "Cleaning history", "Past cleaning sessions and totals", onHistory))
-                    add(SettingsEntry(Icons.Default.Schedule, AppColors.Brand, "Schedules", "Timed cleans for whole home or rooms", onSchedule))
-                    add(SettingsEntry(Icons.Default.Build, AppColors.Good, "Maintenance", "Brush life and consumables", onMaintenance))
-                    add(SettingsEntry(Icons.Default.GridView, AppColors.Good, "Carpet cleaning", "Carpet mode and deep cleaning", onCarpet))
-                    onFloor?.let { add(SettingsEntry(Icons.Default.CleaningServices, AppColors.AccentCyan, "Floor cleaning", "Floor types, FlexiArm and pet areas", it)) }
-                    add(SettingsEntry(Icons.Default.Home, AppColors.Water, "Dock settings", "Auto-empty, wash and dry options", onDockSettings))
-                    onObstacle?.let { add(SettingsEntry(Icons.Default.Sensors, AppColors.AccentYellow, "Obstacle avoidance", "Collision and object detection", it)) }
-                    add(SettingsEntry(Icons.Default.Map, AppColors.Brand, "Manage maps", "Edit rooms, no-go zones and saved maps", onManageMaps))
-                    add(SettingsEntry(Icons.Default.Videocam, AppColors.AccentRed, "Remote view", "Live camera, remote control and pet search", onRemoteView))
-                    onMatter?.let { add(SettingsEntry(Icons.Default.Link, AppColors.AccentIndigo, "Matter", "Add the robot to Apple Home, Google Home and more", it)) }
-                    onBetaFeatures?.let { add(SettingsEntry(Icons.Default.Science, AppColors.AccentCyan, "Beta features", "Other options your robot reports", it)) }
-                    add(SettingsEntry(Icons.Default.Settings, AppColors.AccentPurple, "Robot settings", "Volume, child lock and more", onRobotSettings))
-                    add(SettingsEntry(Icons.Default.Bedtime, AppColors.AccentIndigo, "Do Not Disturb", "Set quiet hours for cleaning", onDndMode))
-                    add(SettingsEntry(Icons.Default.Place, AppColors.AccentPurple, "Pin & Go", "Send the robot to a spot on the map", onPinGo))
-                    add(SettingsEntry(Icons.Default.Gamepad, AppColors.AccentCyan, "Remote control", "Drive the robot by hand", onRemoteView))
+                group("Cleaning") {
+                    entry(Icons.Default.History, "History", values.history, onHistory)
+                    entry(Icons.Default.Calendar, "Schedules", values.nextClean, onSchedule)
+                    entry(Icons.Default.Map, "Maps and rooms", values.rooms, onManageMaps)
+                    entry(Icons.Default.Carpet, "Carpet", null, onCarpet)
+                    onFloor?.let { entry(Icons.Default.CleaningServices, "Floors", null, it) }
+                    entry(Icons.Default.Bedtime, "Do not disturb", values.quietHours, onDndMode)
                 }
-                rows.forEachIndexed { index, row ->
-                    if (index > 0) item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
-                    item {
-                        SettingsCategoryRow(
-                            icon = row.icon,
-                            iconTint = row.tint,
-                            title = row.title,
-                            subtitle = row.subtitle,
-                            onClick = row.onClick,
-                        )
-                    }
+                group("Robot") {
+                    entry(Icons.Default.MonitorHeart, "Status", values.status, onStatus, values.needsAttention)
+                    entry(Icons.Default.Build, "Maintenance", null, onMaintenance)
+                    entry(Icons.Default.Home, "Dock", null, onDockSettings)
+                    onObstacle?.let { entry(Icons.Default.Sensors, "Obstacles", null, it) }
+                    entry(Icons.Default.Settings, "Sound, lights and lock", values.volume, onRobotSettings)
                 }
-
-                item {
-                    Text(
-                        "Product info",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
-                    )
+                group("Control") {
+                    entry(Icons.Default.Videocam, "Remote view", null, onRemoteView)
+                    entry(Icons.Default.Place, "Send to a spot", null, onPinGo)
                 }
-                item {
-                    SettingsCategoryRow(
-                        icon = Icons.Default.Edit,
-                        iconTint = AppColors.Brand,
-                        title = "Name",
-                        subtitle = deviceName,
-                        onClick = onRename,
-                    )
-                }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
-                item {
-                    SettingRowInfo(
-                        icon = Icons.Default.Router,
-                        iconTint = AppColors.AccentIndigo,
-                        title = "Model",
-                        value = modelName ?: "Unknown",
-                    )
-                }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
-                item {
-                    SettingRowInfo(
-                        icon = Icons.Default.Memory,
-                        iconTint = AppColors.AccentCyan,
-                        title = "Firmware version",
-                        value = firmwareVersion ?: "Unknown",
-                    )
+                group("Device") {
+                    entry(Icons.Default.Tag, "Name", deviceName, onRename)
+                    onMatter?.let { entry(Icons.Default.Link, "Matter", null, it) }
+                    onBetaFeatures?.let { entry(Icons.Default.Science, "Beta features", null, it) }
+                    entry(Icons.Default.Router, "Model", modelName ?: "Unknown", null)
+                    entry(Icons.Default.Memory, "Firmware", firmwareVersion ?: "Unknown", null)
                 }
                 // The update check is hidden for now; FirmwareUpdateRow and the view model stay in place.
                 if (SHOW_FIRMWARE_UPDATE_CHECK) {
-                    item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         FirmwareUpdateRow(state = firmwareUpdate, onCheck = onCheckUpdate)
                     }
@@ -629,7 +570,7 @@ private fun DndScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Do Not Disturb") },
+                title = { Text("Do not disturb") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )
         },
@@ -704,7 +645,7 @@ private fun DndScreen(
 private fun NumberStepper2(label: String, value: Int, range: IntRange, step: Int = 1, onValueChange: (Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = { val next = value - step; onValueChange(if (next < range.first) range.last - (range.last % step) else next) },
@@ -736,15 +677,7 @@ private fun SettingsCategoryRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = iconTint.copy(alpha = 0.12f),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, null, Modifier.size(22.dp), iconTint)
-                }
-            }
+            Icon(icon, null, tint = AppColors.Quiet)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(
@@ -771,16 +704,9 @@ private fun MaintenanceScreen(
     onReset: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    // The counters drive the reminders and can't be put back, so a stray tap must not clear one.
     var confirming by remember { mutableStateOf<CarePart?>(null) }
     confirming?.let { part ->
-        AlertDialog(
-            onDismissRequest = { confirming = null },
-            title = { Text("Reset ${part.title.lowercase()}?") },
-            text = { Text("Only do this once it has been ${if (part.replace) "replaced" else "cleaned"}. The old count can't be restored.") },
-            confirmButton = { TextButton(onClick = { confirming = null; onReset(part.field) }) { Text("Reset") } },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
-        )
+        ResetPartDialog(part, onConfirm = { confirming = null; onReset(part.field) }, onDismiss = { confirming = null })
     }
     Scaffold(
         topBar = {
@@ -819,37 +745,37 @@ private fun MaintenanceScreen(
                         ConsumableItem(
                             icon = Icons.Default.Cached,
                             iconTint = AppColors.Good,
-                            title = "Main Brush",
+                            title = "Main brush",
                             percent = ConsumableStatus.percentLeft(used, ConsumableStatus.MAIN_BRUSH_LIFETIME_S),
                             detail = hoursLeft(used, ConsumableStatus.MAIN_BRUSH_LIFETIME_S),
                             onReset = { confirming = CarePart.MAIN_BRUSH },
                         )
                     }
-                    item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         val used = consumables.sideBrushWorkTime ?: 0L
                         ConsumableItem(
                             icon = Icons.Default.Autorenew,
-                            iconTint = AppColors.Water,
-                            title = "Side Brush",
+                            iconTint = AppColors.Quiet,
+                            title = "Side brush",
                             percent = ConsumableStatus.percentLeft(used, ConsumableStatus.SIDE_BRUSH_LIFETIME_S),
                             detail = hoursLeft(used, ConsumableStatus.SIDE_BRUSH_LIFETIME_S),
                             onReset = { confirming = CarePart.SIDE_BRUSH },
                         )
                     }
-                    item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         val used = consumables.filterWorkTime ?: 0L
                         ConsumableItem(
                             icon = Icons.Default.Air,
-                            iconTint = AppColors.AccentPurple,
+                            iconTint = AppColors.Quiet,
                             title = "Filter",
                             percent = ConsumableStatus.percentLeft(used, ConsumableStatus.FILTER_LIFETIME_S),
                             detail = hoursLeft(used, ConsumableStatus.FILTER_LIFETIME_S),
                             onReset = { confirming = CarePart.FILTER },
                         )
                     }
-                    item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         val percent = ConsumableStatus.percentLeft(
                             consumables.sensorDirtyTime ?: 0L,
@@ -865,23 +791,23 @@ private fun MaintenanceScreen(
                             onReset = { confirming = CarePart.SENSORS },
                         )
                     }
-                    item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         ConsumableItem(
                             icon = Icons.Default.Build,
-                            iconTint = AppColors.AccentCyan,
+                            iconTint = AppColors.Quiet,
                             title = "Mop",
                             detail = "Replace as needed.",
                         )
                     }
                     consumables.strainerWorkTime?.let { used ->
-                        item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
+                        item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                         item {
                             val percent = ConsumableStatus.percentLeft(used, ConsumableStatus.STRAINER_LIFETIME_RUNS)
                             ConsumableItem(
                                 icon = Icons.Default.FilterAlt,
-                                iconTint = AppColors.AccentIndigo,
-                                title = "Cleaning Tray",
+                                iconTint = AppColors.Quiet,
+                                title = "Cleaning tray",
                                 percent = percent,
                                 detail = cleanState(percent),
                                 showPercent = false,
@@ -890,13 +816,13 @@ private fun MaintenanceScreen(
                         }
                     }
                     consumables.cleaningBrushWorkTime?.let { used ->
-                        item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
+                        item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                         item {
                             val percent = ConsumableStatus.percentLeft(used, ConsumableStatus.CLEANING_BRUSH_LIFETIME_RUNS)
                             ConsumableItem(
                                 icon = Icons.Default.CleaningServices,
-                                iconTint = AppColors.AccentCyan,
-                                title = "Maintenance Brush",
+                                iconTint = AppColors.Quiet,
+                                title = "Maintenance brush",
                                 percent = percent,
                                 detail = cleanState(percent),
                                 showPercent = false,
@@ -904,13 +830,13 @@ private fun MaintenanceScreen(
                             )
                         }
                     }
-                    item { HorizontalDivider(Modifier.padding(start = 76.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         val empties = consumables.dustCollections
                         ConsumableItem(
                             icon = Icons.Default.Delete,
-                            iconTint = AppColors.AccentCyan,
-                            title = "Dust Bag",
+                            iconTint = AppColors.Quiet,
+                            title = "Dust bag",
                             percent = empties?.let { ConsumableStatus.percentLeft(it, ConsumableStatus.DUST_BAG_LIFETIME_RUNS) },
                             detail = if (empties == null) "Replace as needed." else
                                 "Emptied into $empties times; a bag lasts about ${ConsumableStatus.DUST_BAG_LIFETIME_RUNS}. " +
@@ -947,12 +873,7 @@ private fun ConsumableItem(
     showPercent: Boolean = true,
     onReset: (() -> Unit)? = null,
 ) {
-    val progressColor = when {
-        percent == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        percent > 20 -> AppColors.Good
-        percent > 5 -> AppColors.Warn
-        else -> MaterialTheme.colorScheme.error
-    }
+    val due = percent != null && percent <= 20
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -960,43 +881,30 @@ private fun ConsumableItem(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = iconTint.copy(alpha = 0.12f),
-            modifier = Modifier.size(44.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(22.dp), iconTint)
-            }
-        }
+        Icon(icon, null, tint = AppColors.Quiet)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(title, style = MaterialTheme.typography.bodyLarge)
                 if (percent != null && showPercent) {
-                    Text("$percent%", style = MaterialTheme.typography.labelMedium, color = progressColor, fontWeight = FontWeight.Bold)
+                    Text("$percent%", style = MaterialTheme.typography.labelLarge, color = if (due) AppColors.Warn else MaterialTheme.colorScheme.onSurface)
                 }
             }
             if (percent != null) {
-                LinearProgressIndicator(
-                    progress = { percent / 100f },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = progressColor,
-                    trackColor = if (percent <= 0) progressColor else MaterialTheme.colorScheme.surfaceVariant,
-                )
+                ThinProgress(if (percent <= 0) 100 else percent, Modifier.fillMaxWidth(), color = if (due) AppColors.Warn else AppColors.Brand)
             }
             Text(
                 detail,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (percent != null && percent <= 0 && !showPercent) progressColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (percent != null && percent <= 5 && !showPercent) AppColors.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (onReset != null) {
             TextButton(onClick = onReset, modifier = Modifier.padding(top = 4.dp)) {
-                Text("Reset", color = MaterialTheme.colorScheme.error)
+                Text("Reset", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1096,7 +1004,7 @@ private fun HistoryScreen(
                         } else {
                             CleanRecordRow(record, onClick = { selected = record })
                         }
-                        HorizontalDivider(Modifier.padding(start = 72.dp))
+                        HorizontalDivider(Modifier.padding(start = 50.dp))
                     }
                 }
             }
@@ -1234,7 +1142,7 @@ private fun CleanRecordDetail(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(MaterialTheme.shapes.extraLarge)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -1400,7 +1308,7 @@ private fun DockSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Dock Settings") },
+                title = { Text("Dock") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
@@ -1412,18 +1320,18 @@ private fun DockSettingsScreen(
                 item {
                     SettingRowClickable(
                         icon = Icons.Default.WaterDrop,
-                        iconTint = AppColors.Water,
+                        iconTint = AppColors.Quiet,
                         title = "Mop wash frequency",
                         subtitle = washFrequencyLabel(smartWash),
                         enabled = washFrequencyEnabled,
                         onClick = { dialogTarget = "wash_freq" },
                     )
                 }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                 item {
                     SettingRowClickable(
                         icon = Icons.Default.WaterDrop,
-                        iconTint = AppColors.AccentCyan,
+                        iconTint = AppColors.Quiet,
                         title = "Washing mode",
                         subtitle = dockCapabilities.washModeLabel(dockSettings.washMode, dockType),
                         enabled = washModeEnabled,
@@ -1431,7 +1339,7 @@ private fun DockSettingsScreen(
                     )
                 }
                 dockSettings.washWaterTemperature?.let { temperature ->
-                    item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         SettingRowClickable(
                             icon = Icons.Default.Thermostat,
@@ -1444,11 +1352,11 @@ private fun DockSettingsScreen(
                     }
                 }
                 dockSettings.mopDrying?.let { drying ->
-                    item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         SettingRowSwitch(
                             icon = Icons.Default.Air,
-                            iconTint = AppColors.AccentCyan,
+                            iconTint = AppColors.Quiet,
                             title = "Mop drying",
                             subtitle = if (drying) "Dries the mops on the dock after cleaning" else "Mops are left wet on the dock",
                             checked = drying,
@@ -1457,11 +1365,11 @@ private fun DockSettingsScreen(
                         )
                     }
                     dockSettings.dryTimeSeconds?.let { seconds ->
-                        item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                        item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                         item {
                             SettingRowClickable(
                                 icon = Icons.Default.Schedule,
-                                iconTint = AppColors.AccentCyan,
+                                iconTint = AppColors.Quiet,
                                 title = "Drying time",
                                 subtitle = dryTimeLabel(seconds),
                                 enabled = !busy,
@@ -1470,7 +1378,7 @@ private fun DockSettingsScreen(
                         }
                     }
                 }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                 item {
                     SettingRowClickable(
                         icon = Icons.Default.Delete,
@@ -1482,7 +1390,7 @@ private fun DockSettingsScreen(
                     )
                 }
                 valleySettings?.let { valley ->
-                    item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                    item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                     item {
                         SettingRowClickable(
                             icon = Icons.Default.Schedule,
@@ -1494,11 +1402,11 @@ private fun DockSettingsScreen(
                         )
                     }
                 }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                 item {
                     SettingRowClickable(
                         icon = Icons.Default.WaterDrop,
-                        iconTint = AppColors.Water,
+                        iconTint = AppColors.Quiet,
                         title = "Internal water tank",
                         subtitle = "Empty through the dock",
                         enabled = emptyWaterTankEnabled,
@@ -1506,7 +1414,7 @@ private fun DockSettingsScreen(
                     )
                 }
                 items(features, key = { it.def.id }) { f ->
-                    HorizontalDivider(Modifier.padding(start = 72.dp))
+                    HorizontalDivider(Modifier.padding(start = 50.dp))
                     FeatureToggleRow(f, onFeatureToggle, onFeatureChoice)
                 }
             }
@@ -1716,13 +1624,13 @@ private fun RobotSettingsScreen(
                         onClick = { onFindRobot(); findTriggered = true },
                     )
                 }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                 item {
                     // Voice control robots keep the volume on the Voice Assistant page, as the official app does.
                     if (onVoiceAssistant != null) {
                         SettingRowClickable(
                             icon = Icons.Default.RecordVoiceOver,
-                            iconTint = AppColors.Water,
+                            iconTint = AppColors.Quiet,
                             title = VoiceStrings.VOICE_ASSISTANT,
                             subtitle = VoiceStrings.VOICE_ASSISTANT_ENTRY,
                             onClick = onVoiceAssistant,
@@ -1730,14 +1638,14 @@ private fun RobotSettingsScreen(
                     } else {
                         SettingRowClickable(
                             icon = Icons.AutoMirrored.Filled.VolumeUp,
-                            iconTint = AppColors.Water,
+                            iconTint = AppColors.Quiet,
                             title = "Volume",
                             subtitle = volumeLabel,
                             onClick = { showVolumeDialog = true },
                         )
                     }
                 }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                 item {
                     SettingRowSwitch(
                         icon = Icons.Default.Lock,
@@ -1748,11 +1656,11 @@ private fun RobotSettingsScreen(
                         onCheckedChange = onChildLockChange,
                     )
                 }
-                item { HorizontalDivider(Modifier.padding(start = 72.dp)) }
+                item { HorizontalDivider(Modifier.padding(start = 50.dp)) }
                 item {
                     SettingRowSwitch(
                         icon = Icons.Default.Lightbulb,
-                        iconTint = AppColors.AccentYellow,
+                        iconTint = AppColors.Quiet,
                         title = "Status LED",
                         subtitle = if (robotSettings.ledEnabled) "LED indicator on" else "LED indicator off",
                         checked = robotSettings.ledEnabled,
@@ -1760,7 +1668,7 @@ private fun RobotSettingsScreen(
                     )
                 }
                 items(features, key = { it.def.id }) { f ->
-                    HorizontalDivider(Modifier.padding(start = 72.dp))
+                    HorizontalDivider(Modifier.padding(start = 50.dp))
                     FeatureToggleRow(f, onFeatureToggle)
                 }
             }
@@ -1798,7 +1706,7 @@ private fun FeatureToggleRow(
         var showPicker by remember { mutableStateOf(false) }
         SettingRowClickable(
             icon = icon,
-            iconTint = AppColors.AccentCyan,
+            iconTint = AppColors.Quiet,
             title = f.def.title,
             subtitle = f.choiceLabel ?: f.def.description,
             onClick = { showPicker = true },
@@ -1816,7 +1724,7 @@ private fun FeatureToggleRow(
     }
     SettingRowSwitch(
         icon = icon,
-        iconTint = AppColors.AccentCyan,
+        iconTint = AppColors.Quiet,
         title = f.def.title,
         subtitle = f.def.description,
         checked = f.enabled,
@@ -1889,7 +1797,7 @@ private fun FeatureSectionScreen(
             LazyColumn(contentPadding = padding) {
                 items(features, key = { it.def.id }) { f ->
                     FeatureToggleRow(f, onToggle, onChoice)
-                    HorizontalDivider(Modifier.padding(start = 72.dp))
+                    HorizontalDivider(Modifier.padding(start = 50.dp))
                 }
             }
         }
@@ -1927,7 +1835,7 @@ private fun CarpetScreen(
                     )
                 }
                 items(features, key = { it.def.id }) { f ->
-                    HorizontalDivider(Modifier.padding(start = 72.dp))
+                    HorizontalDivider(Modifier.padding(start = 50.dp))
                     FeatureToggleRow(f, onToggle)
                 }
             }
@@ -1996,7 +1904,7 @@ private fun BetaFeaturesScreen(
                     Column {
                         SettingRowSwitch(
                             icon = Icons.Default.Science,
-                            iconTint = AppColors.AccentCyan,
+                            iconTint = AppColors.Quiet,
                             title = f.def.title,
                             subtitle = f.def.description,
                             checked = f.enabled,
@@ -2008,7 +1916,7 @@ private fun BetaFeaturesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 76.dp, end = 16.dp, bottom = 10.dp),
                         )
-                        HorizontalDivider(Modifier.padding(start = 72.dp))
+                        HorizontalDivider(Modifier.padding(start = 50.dp))
                     }
                 }
                 if (unlisted.isNotEmpty()) {
@@ -2088,9 +1996,7 @@ internal fun SettingRowClickable(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Surface(shape = RoundedCornerShape(12.dp), color = iconTint.copy(alpha = 0.12f), modifier = Modifier.size(44.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), iconTint) }
-            }
+            Icon(icon, null, tint = AppColors.Quiet)
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2113,9 +2019,7 @@ private fun SettingRowInfo(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Surface(shape = RoundedCornerShape(12.dp), color = iconTint.copy(alpha = 0.12f), modifier = Modifier.size(44.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), iconTint) }
-        }
+        Icon(icon, null, tint = AppColors.Quiet)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2168,9 +2072,7 @@ private fun FirmwareUpdateRow(state: FirmwareUpdateState, onCheck: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Surface(shape = RoundedCornerShape(12.dp), color = tint.copy(alpha = 0.12f), modifier = Modifier.size(44.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.SystemUpdate, null, Modifier.size(22.dp), tint) }
-            }
+            Icon(Icons.Default.SystemUpdate, null, tint = AppColors.Quiet)
             Column(Modifier.weight(1f)) {
                 Text("Firmware updates", style = MaterialTheme.typography.bodyLarge)
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2202,9 +2104,7 @@ internal fun SettingRowSwitch(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Surface(shape = RoundedCornerShape(12.dp), color = iconTint.copy(alpha = 0.12f), modifier = Modifier.size(44.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), iconTint) }
-        }
+        Icon(icon, null, tint = AppColors.Quiet)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2326,6 +2226,7 @@ private fun PinGoScreen(
             )
         },
     ) { padding ->
+        val pinColor = AppColors.Brand
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (parsedMap == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -2374,7 +2275,7 @@ private fun PinGoScreen(
                             filterQuality = FilterQuality.None,
                         )
                         tapPoint?.let { tp ->
-                            drawCircle(color = AppColors.AccentRed.copy(alpha = 0.85f), radius = 22f, center = tp)
+                            drawCircle(color = pinColor, radius = 22f, center = tp)
                             drawCircle(color = Color.White, radius = 9f, center = tp)
                         }
                     }
@@ -2436,10 +2337,42 @@ private fun RenameRobotDialog(current: String, onConfirm: (String) -> Unit, onDi
     )
 }
 
+/** What the settings menu shows beside its entries; null until the robot or server has said. */
+private class SettingsValues(
+    val history: String?,
+    val nextClean: String?,
+    val rooms: String?,
+    val quietHours: String?,
+    val status: String,
+    val needsAttention: Boolean,
+    val volume: String?,
+)
+
+private fun clock(hour: Int, minute: Int) = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+
+/** One row of the settings menu; without [onClick] it only tells. */
 private class SettingsEntry(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val tint: androidx.compose.ui.graphics.Color,
     val title: String,
-    val subtitle: String,
-    val onClick: () -> Unit,
+    val value: String?,
+    val onClick: (() -> Unit)?,
+    val attention: Boolean = false,
 )
+
+private class SettingsGroup {
+    val entries = mutableListOf<SettingsEntry>()
+    fun entry(icon: ImageVector, title: String, value: String?, onClick: (() -> Unit)?, attention: Boolean = false) {
+        entries += SettingsEntry(icon, title, value, onClick, attention)
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.group(title: String, build: SettingsGroup.() -> Unit) {
+    val entries = SettingsGroup().apply(build).entries
+    item { SectionLabel(title, Modifier.padding(horizontal = 20.dp)) }
+    entries.forEachIndexed { i, entry ->
+        item {
+            MenuRow(entry.icon, entry.title, entry.value, attention = entry.attention, onClick = entry.onClick)
+            if (i < entries.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}

@@ -135,7 +135,10 @@ data class ParsedMap(
     /** One flag per grid cell, true where an eraser zone covers the cell's centre; null when the map has no eraser zone. */
     val erasedCells: BooleanArray? by lazy { if (eraserZones.isEmpty()) null else erasedCellMask(this) }
 
-    /** Rooms whose every cell is erased: they are not drawn, labelled or picked. */
+    /**
+     * Rooms that are erased but for scraps along an edge: they are not drawn, labelled or picked. The eraser is a
+     * rectangle drawn by hand, so it rarely covers the last cells.
+     */
     val erasedRoomIds: Set<Int> by lazy {
         val erased = erasedCells ?: return@lazy emptySet()
         val total = HashMap<Int, Int>()
@@ -145,7 +148,7 @@ data class ParsedMap(
             total[id] = (total[id] ?: 0) + 1
             if (erased[i]) gone[id] = (gone[id] ?: 0) + 1
         }
-        total.filter { (id, n) -> gone[id] == n }.keys
+        total.filter { (id, n) -> (gone[id] ?: 0) * 10 >= n * 9 }.keys
     }
 
     override fun equals(other: Any?): Boolean =

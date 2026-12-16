@@ -15,13 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.icons.Icons
+import com.kodraliu.localrock.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,9 +45,9 @@ private fun visualsFor(severity: MessageSeverity): SeverityVisuals {
     val scheme = MaterialTheme.colorScheme
     return when (severity) {
         MessageSeverity.ERROR -> SeverityVisuals(scheme.errorContainer, scheme.onErrorContainer, Icons.Default.Error)
-        MessageSeverity.WARNING -> SeverityVisuals(Color(0xFFFFE0B2), Color(0xFF5C3A00), Icons.Default.Warning)
-        MessageSeverity.SUCCESS -> SeverityVisuals(Color(0xFFC8E6C9), Color(0xFF1B5E20), Icons.Default.CheckCircle)
-        MessageSeverity.INFO -> SeverityVisuals(scheme.secondaryContainer, scheme.onSecondaryContainer, Icons.Default.Info)
+        MessageSeverity.WARNING -> SeverityVisuals(scheme.errorContainer, scheme.onErrorContainer, Icons.Default.Warning)
+        MessageSeverity.SUCCESS -> SeverityVisuals(scheme.inverseSurface, scheme.inverseOnSurface, Icons.Default.CheckCircle)
+        MessageSeverity.INFO -> SeverityVisuals(scheme.inverseSurface, scheme.inverseOnSurface, Icons.Default.Info)
     }
 }
 
@@ -60,12 +55,13 @@ private fun visualsFor(severity: MessageSeverity): SeverityVisuals {
 @Composable
 fun MessageBannerArea(center: MessageCenter, modifier: Modifier = Modifier) {
     val banners by center.banners.collectAsState()
-    Column(modifier.fillMaxWidth()) {
+    if (banners.isEmpty()) return
+    Column(modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         banners.forEach { banner ->
             val v = visualsFor(banner.severity)
-            Surface(color = v.container, contentColor = v.content, modifier = Modifier.fillMaxWidth()) {
+            Surface(color = v.container, contentColor = v.content, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -105,7 +101,6 @@ fun BoxScope.TransientMessageHost(center: MessageCenter) {
                 color = v.container,
                 contentColor = v.content,
                 shape = MaterialTheme.shapes.medium,
-                tonalElevation = 6.dp,
                 shadowElevation = 6.dp,
                 // The app draws behind the navigation bar, so keep the toast above it (#51);
                 // cap the width so it stays readable (not stretched) on two-pane windows.

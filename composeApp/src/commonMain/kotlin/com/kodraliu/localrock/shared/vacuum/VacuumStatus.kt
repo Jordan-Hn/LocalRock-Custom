@@ -2,6 +2,10 @@ package com.kodraliu.localrock.shared.vacuum
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 
 @Serializable
@@ -40,7 +44,13 @@ data class VacuumStatus(
     @SerialName("clean_percent") val cleanPercent: Int? = null,
     /** Bit 1 is on while the dock adds detergent by itself (checked on the a226: 0 and 2 with the switch off and on). */
     @SerialName("common_status") val commonStatus: Int? = null,
+    /** What the robot is cleaning now and how; an object on the robots that send it. See [cleaningRoomId]. */
+    @SerialName("cleaning_info") val cleaningInfo: JsonElement? = null,
 ) {
+    /** The segment being cleaned, or null when the robot doesn't say (-1 between rooms). */
+    val cleaningRoomId: Int?
+        get() = ((cleaningInfo as? JsonObject)?.get("segment_id") as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 }
+
     val multiLevelEnabled: Boolean? get() = labStatus?.let { it and LAB_STATUS_MULTI_LEVEL != 0 }
 
     /** False on a robot that will not store a map: it refuses manual_segment_map (issue #17). */

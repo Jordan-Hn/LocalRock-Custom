@@ -1,15 +1,6 @@
 package com.kodraliu.localrock.ui.vacuum
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Chair
-import androidx.compose.material.icons.filled.Checkroom
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.LocalFlorist
-import androidx.compose.material.icons.filled.MonitorWeight
-import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.Power
-import androidx.compose.material.icons.filled.ShoppingBag
+import com.kodraliu.localrock.ui.icons.Icons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap

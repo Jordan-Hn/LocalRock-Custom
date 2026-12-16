@@ -19,26 +19,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.RotateLeft
-import androidx.compose.material.icons.automirrored.filled.RotateRight
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.VideocamOff
-import androidx.compose.material3.Button
+import com.kodraliu.localrock.ui.icons.Icons
+import com.kodraliu.localrock.ui.components.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.kodraliu.localrock.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -57,11 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Route
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.safeDrawingPadding
 import com.kodraliu.localrock.ui.LandscapeImmersive
@@ -213,12 +197,12 @@ fun CameraLiveViewScreen(
                     SavedMapImage(map, Modifier.fillMaxWidth().height(140.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PanelButton(Icons.Default.LocationOn, "Pin n Go", Modifier.weight(1f), onClick = onPinGo)
+                    PanelButton(Icons.Default.LocationOn, "Send to spot", Modifier.weight(1f), onClick = onPinGo)
                     PanelButton(Icons.Default.Route, "Cruise", Modifier.weight(1f)) {
                         viewModel.run("Cruising") { it.startCruise() }
                     }
                 }
-                PanelButton(Icons.Default.Pets, "Search for the Pet", Modifier.fillMaxWidth(), horizontal = true) {
+                PanelButton(Icons.Default.Pets, "Find my pet", Modifier.fillMaxWidth(), horizontal = true) {
                     viewModel.run("Looking for your pet") { it.startPetSearch() }
                 }
             }

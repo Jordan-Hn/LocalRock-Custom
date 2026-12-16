@@ -394,6 +394,7 @@ Released under the [MIT License](./LICENSE) — © 2026 Sidon Kodraliu. You're f
 
 ## Acknowledgements
 
+- Icons: [Tabler Icons](https://tabler.io/icons), MIT. Typeface: [Geist](https://vercel.com/font), SIL Open Font License.
 - [`local_roborock_server`](https://github.com/Python-roborock/local_roborock_server) — the self‑hosted backend this client targets.
 - [`python-roborock`](https://github.com/Python-roborock/python-roborock) — reference for the Roborock protocol.
 - [go2rtc](https://github.com/AlexxIT/go2rtc) — reference for the camera WebRTC‑over‑MQTT signaling (the camera code is in the tree but not enabled).

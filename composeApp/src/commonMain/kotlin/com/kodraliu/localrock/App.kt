@@ -17,17 +17,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kodraliu.localrock.shared.AppContainer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
 import kotlinx.coroutines.launch
 import com.kodraliu.localrock.shared.settings.ThemeMode
 import com.kodraliu.localrock.ui.LocalAppContainer
 import com.kodraliu.localrock.ui.SystemBarsAppearance
-import com.kodraliu.localrock.ui.VacDarkColorScheme
-import com.kodraliu.localrock.ui.VacLightColorScheme
+import com.kodraliu.localrock.ui.LocalRockTheme
 import com.kodraliu.localrock.ui.adaptive.ProvideWindowLayout
 import com.kodraliu.localrock.ui.messages.MessageBannerArea
 import com.kodraliu.localrock.ui.messages.TransientMessageHost
 import com.kodraliu.localrock.ui.navigation.AppNavHost
-import com.kodraliu.localrock.ui.platformDynamicColorScheme
 
 @Composable
 fun App(container: AppContainer) {
@@ -38,8 +39,6 @@ fun App(container: AppContainer) {
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> systemDark
     }
-    val colorScheme = platformDynamicColorScheme(useDark)
-        ?: if (useDark) VacDarkColorScheme else VacLightColorScheme
     SystemBarsAppearance(useDark)
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -59,12 +58,14 @@ fun App(container: AppContainer) {
     }
 
     CompositionLocalProvider(LocalAppContainer provides container) {
-        MaterialTheme(colorScheme = colorScheme) {
+        LocalRockTheme(dark = useDark) {
             ProvideWindowLayout {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.fillMaxSize()) {
                         MessageBannerArea(container.messages)
-                        Box(Modifier.weight(1f)) {
+                        // A banner has already taken the status bar's room.
+                        val banners by container.messages.banners.collectAsState()
+                        Box(Modifier.weight(1f).then(if (banners.isEmpty()) Modifier else Modifier.consumeWindowInsets(WindowInsets.statusBars))) {
                             AppNavHost()
                             TransientMessageHost(container.messages)
                         }

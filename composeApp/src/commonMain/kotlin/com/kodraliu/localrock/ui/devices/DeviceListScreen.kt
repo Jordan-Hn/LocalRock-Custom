@@ -18,22 +18,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
+import com.kodraliu.localrock.ui.icons.Icons
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.kodraliu.localrock.ui.components.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -109,7 +101,7 @@ fun DeviceListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Home", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) },
+                title = { Text("Home", style = MaterialTheme.typography.headlineSmall) },
                 actions = {
                     if (vacuumPairingSupported) {
                         IconButton(onClick = onAddVacuum) {
@@ -135,7 +127,7 @@ fun DeviceListScreen(
             )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 NavigationBarItem(
                     selected = true,
                     onClick = {},
@@ -332,7 +324,7 @@ private fun HomeDeviceCard(
         null -> device.online
     }
     val statusLine = when {
-        unpaired -> "Not paired yet. Tap Enter to pair it."
+        unpaired -> "Not paired yet. Tap Pair to set it up."
         notPaired -> "Setup incomplete. Re-run pairing on your server."
         reachability == Reachability.CHECKING -> "Checking…"
         !online -> "Offline"
@@ -353,8 +345,8 @@ private fun HomeDeviceCard(
         onClick = onEnter,
         enabled = canEnter,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(
@@ -369,7 +361,7 @@ private fun HomeDeviceCard(
             }
 
             Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                RobotPortrait(dimmed = !online || notPaired, modifier = Modifier.size(150.dp))
+                RobotPortrait(dimmed = !online || notPaired, modifier = Modifier.size(124.dp))
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -384,20 +376,7 @@ private fun HomeDeviceCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(12.dp))
-                Surface(
-                    onClick = onEnter,
-                    enabled = canEnter,
-                    shape = CircleShape,
-                    color = if (canEnter) AppColors.Brand else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = Color.White,
-                ) {
-                    Text(
-                        if (unpaired) "Pair" else "Enter",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
-                    )
-                }
+                Button(onClick = onEnter, enabled = canEnter) { Text(if (unpaired) "Pair" else "Open") }
             }
 
             if (canEnter && !unpaired) {
@@ -425,14 +404,14 @@ private fun HomeDeviceCard(
 private fun RoutineTile(name: String, add: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.width(132.dp).height(76.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.width(132.dp).height(72.dp),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Surface(
                 shape = CircleShape,
-                color = if (add) MaterialTheme.colorScheme.surfaceContainerHighest else AppColors.Brand.copy(alpha = 0.14f),
+                color = if (add) MaterialTheme.colorScheme.surfaceContainerLow else AppColors.Brand.copy(alpha = 0.14f),
                 modifier = Modifier.size(26.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {

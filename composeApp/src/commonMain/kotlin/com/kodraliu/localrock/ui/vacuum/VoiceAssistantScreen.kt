@@ -18,20 +18,14 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Mic
+import com.kodraliu.localrock.ui.icons.Icons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.kodraliu.localrock.ui.components.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -107,7 +101,7 @@ private fun VoiceAssistantScreen(viewModel: VacuumViewModel, onBack: () -> Unit,
             item {
                 SettingRowSwitch(
                     icon = Icons.Default.Mic,
-                    iconTint = AppColors.AccentCyan,
+                    iconTint = AppColors.Quiet,
                     title = VoiceStrings.VOICE_ASSISTANT,
                     subtitle = VoiceStrings.VOICE_ASSISTANT_DETAIL,
                     checked = s.enabled,
@@ -122,7 +116,7 @@ private fun VoiceAssistantScreen(viewModel: VacuumViewModel, onBack: () -> Unit,
             item {
                 SettingRowClickable(
                     icon = Icons.Default.Language,
-                    iconTint = AppColors.AccentPurple,
+                    iconTint = AppColors.Quiet,
                     title = VoiceStrings.LANGUAGE,
                     subtitle = voiceLanguageName(code),
                     onClick = { onOpen(VoicePage.LANGUAGE) },
@@ -133,7 +127,7 @@ private fun VoiceAssistantScreen(viewModel: VacuumViewModel, onBack: () -> Unit,
         item {
             SettingRowClickable(
                 icon = Icons.AutoMirrored.Filled.VolumeUp,
-                iconTint = AppColors.Water,
+                iconTint = AppColors.Quiet,
                 title = VoiceStrings.VOLUME,
                 subtitle = volumeLabel(robotSettings.volume),
                 onClick = { showVolumeDialog = true },
@@ -144,7 +138,7 @@ private fun VoiceAssistantScreen(viewModel: VacuumViewModel, onBack: () -> Unit,
             item {
                 SettingRowClickable(
                     icon = Icons.AutoMirrored.Filled.Chat,
-                    iconTint = AppColors.AccentIndigo,
+                    iconTint = AppColors.Quiet,
                     title = VoiceStrings.CHAT_HISTORY,
                     subtitle = VoiceStrings.CHAT_HISTORY_DETAIL,
                     onClick = { onOpen(VoicePage.HISTORY) },

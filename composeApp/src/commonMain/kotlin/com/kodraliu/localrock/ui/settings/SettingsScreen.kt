@@ -13,22 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.Button
+import com.kodraliu.localrock.ui.icons.Icons
+import com.kodraliu.localrock.ui.components.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.kodraliu.localrock.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.kodraliu.localrock.ui.components.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
+import com.kodraliu.localrock.ui.components.Segments
+import com.kodraliu.localrock.ui.components.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -102,17 +98,7 @@ fun SettingsScreen(onDone: () -> Unit, allowCancel: Boolean) {
                     ThemeMode.LIGHT to "Light",
                     ThemeMode.DARK to "Dark",
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    themeModes.forEachIndexed { index, (mode, label) ->
-                        SegmentedButton(
-                            selected = themeMode == mode,
-                            onClick = { container.appSettings.setThemeMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = themeModes.size),
-                        ) {
-                            Text(label)
-                        }
-                    }
-                }
+                Segments(themeModes.map { it.second }, themeModes.indexOfFirst { it.first == themeMode }) { container.appSettings.setThemeMode(themeModes[it].first) }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
