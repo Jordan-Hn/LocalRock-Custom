@@ -8,6 +8,7 @@ import com.kodraliu.localrock.shared.model.Scene
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -40,7 +41,11 @@ class DeviceListViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    init { refresh() }
+    init {
+        refresh()
+        // Back on the home network: the cards still show the phone's saved copy.
+        viewModelScope.launch { awayFromHome.drop(1).collect { away -> if (!away) loadCards() } }
+    }
 
     fun refresh() {
         viewModelScope.launch {

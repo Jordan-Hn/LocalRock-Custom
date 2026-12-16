@@ -17,11 +17,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,13 +37,12 @@ class DeviceRepository(
     private val isDemo: () -> Boolean = { false },
     /** Asks one robot whether it is there: true on a reply, false on silence, throws if it could not ask. */
     private val probe: suspend (Device) -> Boolean = { it.online },
+    private val cache: com.kodraliu.localrock.shared.OfflineCache = com.kodraliu.localrock.shared.OfflineCache(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val _home = MutableStateFlow<Home?>(null)
     val home: StateFlow<Home?> = _home.asStateFlow()
-
-    private val cache = com.kodraliu.localrock.shared.OfflineCache()
 
     /**
      * True while the server can't be reached and the screens show what was saved on the phone
@@ -126,7 +129,28 @@ class DeviceRepository(
             val saved = cache.readText(HOME_CACHE)?.let { runCatching { ProdJson.decodeFromString(Home.serializer(), it) }.getOrNull() }
                 ?: throw e
             if (_home.value == null) applyHome(saved)
-            _offline.value = true
+            // An error the server itself sent (an expired session, say) means it was reached.
+            _offline.value = e !is DeviceApiException
+            if (e is DeviceApiException) throw e
+        }
+    }
+
+    /**
+     * Never returns: while [offline], keeps asking for the server so the away-from-home state ends
+     * by itself once it is reachable again. [active] says when asking is worth the battery.
+     */
+    suspend fun watchForReturn(active: Flow<Boolean>) {
+        combine(_offline, active) { away, ask -> away && ask }.distinctUntilChanged().collectLatest { ask ->
+            while (ask) {
+                try {
+                    refresh()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    println("[VacLocal] still can't load the home: ${e.message}")
+                }
+                delay(RETURN_CHECK_MS)
+            }
         }
     }
 
@@ -234,5 +258,8 @@ class DeviceRepository(
 
     private companion object {
         const val HOME_CACHE = "home.json"
+
+        /** How often the server is looked for while away from home. */
+        const val RETURN_CHECK_MS = 5_000L
     }
 }

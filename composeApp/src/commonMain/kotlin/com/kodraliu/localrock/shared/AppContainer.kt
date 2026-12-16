@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -102,11 +103,10 @@ class AppContainer(
     private val notifier: RobotNotifier = platformRobotNotifier()
 
     /** True while the app's own UI is on screen, where an in-app message beats a system notification. */
-    @Volatile
-    private var inForeground = false
+    private val inForeground = MutableStateFlow(false)
 
     fun setForeground(value: Boolean) {
-        inForeground = value
+        inForeground.value = value
     }
 
     private val robotMonitor = RobotMonitor(
@@ -193,7 +193,7 @@ class AppContainer(
         }
         if (!wanted) return
         val notification = event.toNotification(device.duid, device.name)
-        if (inForeground) {
+        if (inForeground.value) {
             messages.post(
                 "${notification.title}: ${notification.body}",
                 if (notification.alert) MessageSeverity.WARNING else MessageSeverity.SUCCESS,
@@ -449,6 +449,19 @@ class AppContainer(
             authRepository.userData.collect { user ->
                 runCatching { if (user == null) stopMqtt() else startMqtt() }
                     .onFailure { println("[VacLocal] MQTT start/stop failed: ${it.message}") }
+            }
+        }
+        // Coming home: the server is looked for while the app is on screen, and in the background
+        // once the robots' link is back up, which needs the same server.
+        scope.launch {
+            deviceRepository.watchForReturn(combine(inForeground, mqttClient.connected) { shown, linked -> shown || linked })
+        }
+        scope.launch {
+            deviceRepository.offline.drop(1).collect { away ->
+                if (away) return@collect
+                // The link may be sitting out a long wait between attempts from while we were away.
+                mqttClient.retryNow()
+                deviceRepository.probeReachability()
             }
         }
     }
